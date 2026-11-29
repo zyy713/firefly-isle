@@ -1,0 +1,47 @@
+'use client';
+import {useEffect,useRef} from 'react';
+import {ArrowLeft,ArrowUpRight,X,Images,Gem} from 'lucide-react';
+import type {WorldLandmark} from '../lib/world-landmarks';
+import {WORLD_STORIES} from '../lib/world-stories';
+import ProjectPortfolio from './ProjectPortfolio';
+
+type Props={onClose:()=>void;closeLabel?:string} & (
+ {landmark:WorldLandmark;onPhotos:()=>void;onIndex?:()=>void}
+ | {entries:readonly WorldLandmark[];onRead:(id:string)=>void}
+);
+
+export default function WorldExperienceDialog(props:Props){
+ const {onClose}=props;
+ const host=useRef<HTMLDivElement>(null);
+ const landmark='landmark' in props?props.landmark:undefined;
+ const story=landmark?WORLD_STORIES[landmark.id]:undefined;
+ const projectId=story?.projectId;
+ useEffect(()=>{
+  const previous=document.activeElement;
+  host.current?.querySelector<HTMLButtonElement>('button')?.focus();
+  const key=(event:KeyboardEvent)=>{
+   if(document.querySelector('.portfolio-reader'))return;
+   if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();onClose();}
+   if(event.key!=='Tab')return;
+   const items=host.current?.querySelectorAll<HTMLElement>('button:not([disabled]),select,a[href]');
+   if(!items?.length)return;
+   const first=items[0],last=items[items.length-1];
+   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  };
+  window.addEventListener('keydown',key,true);
+  return()=>{window.removeEventListener('keydown',key,true);if(previous instanceof HTMLElement&&previous.isConnected)previous.focus({preventScroll:true});};
+ },[onClose]);
+ return <div className="world-experience-overlay" onClick={event=>{if(event.target===event.currentTarget)onClose();}}>
+  <div ref={host} className={`world-experience world-story${projectId!==undefined?' world-story-portfolio':''}`} role="dialog" aria-modal="true" aria-labelledby="world-experience-title">
+   <button className="experience-close" onClick={onClose} aria-label={props.closeLabel??"返回场景"}><X size={20}/></button>
+   {'onIndex' in props&&props.onIndex&&<button className="story-index-link" onClick={props.onIndex}><ArrowLeft size={15}/>校园经历速览</button>}
+   <h2 id="world-experience-title">{landmark?.title??'校园经历速览'}</h2>
+   {'entries' in props&&<div className="story-index">{props.entries.map(entry=><button key={entry.id} onClick={()=>props.onRead(entry.id)}><Gem size={17} style={{color:entry.stone}}/>{entry.title}<ArrowUpRight size={15}/></button>)}</div>}
+   {story&&<><p className="story-meta">{story.meta}</p>{story.sections.map(section=><section key={section.title}><h3>{section.title}</h3><p>{section.text}</p></section>)}</>}
+   {story?.externalUrl&&<a className="experience-photos experience-website" href={story.externalUrl} target="_blank" rel="noopener noreferrer">打开雅思故事书<ArrowUpRight size={16}/></a>}
+   {projectId!==undefined&&<ProjectPortfolio projectId={projectId}/>}
+   {landmark?.photos&&'onPhotos' in props&&<><p>门前展板收藏了三张培训与团队活动照片。</p><button className="experience-photos" onClick={props.onPhotos}><Images size={17}/>看看门口的照片<ArrowUpRight size={16}/></button></>}
+  </div>
+ </div>;
+}
