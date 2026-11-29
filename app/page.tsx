@@ -8,6 +8,7 @@ import { PROJECTS } from "../lib/portfolio";
 import { createIslandAmbience } from "../lib/ambient-audio";
 import { PORTALS, portalForId, isWorldId, type WorldId } from "../lib/worlds";
 import WorldView from "../components/WorldView";
+import IslandTour from "../components/IslandTour";
 import IslandDirectory from "../components/IslandDirectory";
 import WorldExperienceDialog from "../components/WorldExperienceDialog";
 import CampusPhotoGallery from "../components/CampusPhotoGallery";
@@ -26,6 +27,7 @@ function destinationInfo(id:number){return id<4?PROJECTS[id]:portalForId(id)!;}
 type Label = {id:number; x:number; y:number; visible:boolean};
 function Spark({className=""}:{className?:string}) {return <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="m16 1 3.8 11.2L31 16l-11.2 3.8L16 31l-3.8-11.2L1 16l11.2-3.8L16 1Z" fill="currentColor"/></svg>}
 export default function Home(){
+ const [tour,setTour]=useState(false);
  const [entered,setEntered]=useState(false);
  const [stargazing,setStargazing]=useState(false),[telescopeNear,setTelescopeNear]=useState(false);
  const [boating,setBoating]=useState(false),[boatNear,setBoatNear]=useState(false),[boatMove,setBoatMove]=useState({x:0,z:0});
@@ -99,10 +101,10 @@ export default function Home(){
  const handleTravelEnd=useCallback(()=>setDestination(null),[]);
  const returnLabel=fromDirectory.current?"返回内容目录":undefined;
  const sceneCovered=world!==null||basement||stargazing||directoryStory!==null||directoryPhoto!==null;
- if(!entered)return <LandingEntry onEnter={()=>setEntered(true)}/>;
- return <main className={`island-app ${boating?"is-boating":""}`}><div className="night-world-shell" inert={sceneCovered||!!panel||!!current} aria-hidden={sceneCovered||!!panel||!!current}>
+ if(!entered)return <LandingEntry onEnter={()=>{let first=true;try{first=!localStorage.getItem("firefly-tour-complete")}catch{}setTour(first&&!location.hash);setEntered(true)}}/>;
+ return <main className={`island-app ${boating?"is-boating":""}`}><div className="night-world-shell" inert={tour||sceneCovered||!!panel||!!current} aria-hidden={sceneCovered||!!panel||!!current}>
   <div className="scene-wrap" aria-label="夜林海岛：点击地面或使用方向键移动，接近建筑后进入项目">
-   <ForestScene mode={mode} destination={destination} onNear={setNear} onTravelEnd={handleTravelEnd} onPosition={handlePosition} onReady={handleReady} onEnter={enter} paused={!!panel||project!==null||sceneCovered} onSecretNear={setSecretNear} onEnterBasement={enterBasement} onTelescopeNear={setTelescopeNear} onUseTelescope={useTelescope} boating={boating} boatMove={boatMove} onBoatNear={setBoatNear} onBoardBoat={boardBoat} sailingLitIds={litIds} onSailingIslandNear={handleIslandNear} reducedMotion={reducedMotion} onLabels={handleLabels} cameraCommand={cameraCommand}/>
+   <ForestScene mode={mode} destination={destination} onNear={setNear} onTravelEnd={handleTravelEnd} onPosition={handlePosition} onReady={handleReady} onEnter={enter} paused={tour||!!panel||project!==null||sceneCovered} onSecretNear={setSecretNear} onEnterBasement={enterBasement} onTelescopeNear={setTelescopeNear} onUseTelescope={useTelescope} boating={boating} boatMove={boatMove} onBoatNear={setBoatNear} onBoardBoat={boardBoat} sailingLitIds={litIds} onSailingIslandNear={handleIslandNear} reducedMotion={reducedMotion} onLabels={handleLabels} cameraCommand={cameraCommand}/>
   </div>
   <div className="scene-vignette"/>
   <header className="site-header"><a className="brand" href="#" onClick={e=>{e.preventDefault();close();setDestination(null)}} aria-label="萤屿首页"><Spark/><span className="brand-name">萤屿<span>FIREFLY ISLE</span></span></a><nav className="header-nav" aria-label="主要导航"><button className="worlds-link" onClick={()=>setPanel("worlds")}><Spark/>异世界<small>03</small></button><button className="about-link" onClick={()=>setPanel("about")}>关于这里</button><button className={`directory-button ${panel==="works"?"active":""}`} ref={directoryButton} onClick={openDirectory}><span>内容目录</span><Menu size={16}/></button></nav></header>
@@ -153,5 +155,6 @@ export default function Home(){
  {world&&<WorldView key={world} worldId={world} onReturn={close} returnLabel={returnLabel} reducedMotion={reducedMotion} sound={sound} onToggleSound={()=>void toggleSound()}/> }
  {stargazing&&<TelescopeView onReturn={close} returnLabel={returnLabel} reducedMotion={reducedMotion}/>}
  {basement&&<BasementView onReturn={close} returnLabel={returnLabel} reducedMotion={reducedMotion}/>}
+ {tour&&ready&&<IslandTour onDone={()=>{try{localStorage.setItem("firefly-tour-complete","1")}catch{}setTour(false);requestAnimationFrame(()=>directoryButton.current?.focus({preventScroll:true}));}}/>}
  </main>
 }
