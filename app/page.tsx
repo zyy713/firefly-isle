@@ -102,8 +102,9 @@ export default function Home(){
  const handleReady=useCallback(()=>setReady(true),[]);
  const handleTravelEnd=useCallback(()=>setDestination(null),[]);
  const returnLabel=fromDirectory.current?"返回内容目录":undefined;
+ const finishArrival=useCallback(()=>setArriving(false),[]);
  const sceneCovered=world!==null||basement||stargazing||directoryStory!==null||directoryPhoto!==null;
- if(!entered)return <LandingEntry onEnter={()=>{let first=true;try{first=!localStorage.getItem("firefly-tour-complete")}catch{}setTour(first&&!location.hash);setEntered(true)}}/>;
+ if(!entered)return <LandingEntry onEnter={()=>{setTour(true);setEntered(true)}}/>;
  return <main className={`island-app ${boating?"is-boating":""}`}><div className="night-world-shell" inert={arriving||tour||sceneCovered||!!panel||!!current} aria-hidden={sceneCovered||!!panel||!!current}>
   <div className="scene-wrap" aria-label="夜林海岛：点击地面或使用方向键移动，接近建筑后进入项目">
    <ForestScene mode={mode} destination={destination} onNear={setNear} onTravelEnd={handleTravelEnd} onPosition={handlePosition} onReady={handleReady} onEnter={enter} paused={arriving||tour||!!panel||project!==null||sceneCovered} onSecretNear={setSecretNear} onEnterBasement={enterBasement} onTelescopeNear={setTelescopeNear} onUseTelescope={useTelescope} boating={boating} boatMove={boatMove} onBoatNear={setBoatNear} onBoardBoat={boardBoat} sailingLitIds={litIds} onSailingIslandNear={handleIslandNear} reducedMotion={reducedMotion} onLabels={handleLabels} cameraCommand={cameraCommand}/>
@@ -157,7 +158,7 @@ export default function Home(){
  {world&&<WorldView key={world} worldId={world} onReturn={close} returnLabel={returnLabel} reducedMotion={reducedMotion} sound={sound} onToggleSound={()=>void toggleSound()}/> }
  {stargazing&&<TelescopeView onReturn={close} returnLabel={returnLabel} reducedMotion={reducedMotion}/>}
  {basement&&<BasementView onReturn={close} returnLabel={returnLabel} reducedMotion={reducedMotion}/>}
- {arriving&&<IslandArrival ready={ready} onEntered={()=>setArriving(false)}/>}
- {tour&&!arriving&&ready&&<IslandTour onDone={()=>{try{localStorage.setItem("firefly-tour-complete","1")}catch{}setTour(false);requestAnimationFrame(()=>directoryButton.current?.focus({preventScroll:true}));}}/>}
+ {arriving&&<IslandArrival ready={ready} onEntered={finishArrival}/>}
+ {tour&&!arriving&&ready&&!sceneCovered&&!panel&&!current&&<IslandTour onDone={()=>{setTour(false);requestAnimationFrame(()=>directoryButton.current?.focus({preventScroll:true}));}}/>}
  </main>
 }

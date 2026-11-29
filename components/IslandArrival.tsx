@@ -7,6 +7,11 @@ export default function IslandArrival({ready, onEntered}: {ready:boolean; onEnte
     const timer = window.setTimeout(() => setWelcomeShown(true), 2400);
     return () => window.clearTimeout(timer);
   }, []);
+  useEffect(() => {
+    if (!ready || !welcomeShown) return;
+    const fallback = window.setTimeout(onEntered, 1100);
+    return () => window.clearTimeout(fallback);
+  }, [ready, welcomeShown, onEntered]);
   return <section className={`landing-entry island-arrival${ready && welcomeShown ? ' arrival-leaving' : ''}`}
     onAnimationEnd={event => {if(event.target === event.currentTarget && event.animationName === 'island-reveal') onEntered();}}>
     <LandingWater/>
