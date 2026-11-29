@@ -24,3 +24,13 @@
 @media(prefers-reduced-motion:reduce){.landing-pair,.landing-word,.landing-zh .landing-word{transform:none;will-change:auto}.landing-entry .landing-copy .landing-enter{transition:none}}
 @media(max-height:500px) and (min-aspect-ratio:1/1){.landing-entry .landing-brand{top:5%;gap:5px}.landing-brand>span:first-child{font-size:21px}.landing-brand>span:last-child{font-size:10px;line-height:1.2}.landing-entry .landing-copy{top:23%;width:calc(100vw - 30px)}.landing-entry .landing-copy h1{gap:12px}.landing-entry .landing-en{font-size:clamp(20px,5.8vh,28px);line-height:1.18}.landing-entry .landing-zh{font-size:10px;line-height:1.4;margin-top:5px}.landing-entry .landing-copy .landing-enter{margin-top:18px;min-height:48px;padding:9px 22px;gap:18px}.landing-enter>span>span:first-child{font-size:16px}.landing-enter>span>span:last-child{font-size:9px}}
 @media(max-height:330px) and (min-aspect-ratio:1/1){.landing-entry{overflow-y:auto}.landing-entry .landing-brand{top:14px}.landing-entry .landing-copy{position:relative;left:auto;top:auto;transform:none;margin:76px auto 28px}.landing-entry .landing-copy h1{gap:10px}}
+
+.island-arrival {z-index:150}
+.island-arrival p {position:absolute;top:54%;left:50%;transform:translate(-50%,-50%);width:calc(100% - 36px);margin:0;text-align:center;font-size:clamp(18px,2.45vw,36px);font-weight:400;letter-spacing:.035em;line-height:1.8;text-shadow:0 2px 18px #001522aa}
+.island-arrival p span {font-family:Baskerville,Georgia,serif!important;font-size:1.13em;margin-inline:.15em}
+.arrival-bubbles {position:absolute;inset:0;overflow:hidden}
+.arrival-bubbles i {position:absolute;aspect-ratio:1;border-radius:50%;opacity:0;background:radial-gradient(circle at 32% 24%,#f8ffffbc,transparent 21%),radial-gradient(ellipse at 60% 74%,transparent 53%,#c0ecfa66 84%,transparent);box-shadow:inset 0 0 1px 1px #e2fbff44;animation:bubble-rise 4s ease-out infinite}
+@keyframes bubble-rise {0%{opacity:0;transform:translate(0,0) scale(.55)}25%{opacity:.68}100%{opacity:0;transform:translate(14px,-24vh) scale(1.12)}}
+.arrival-leaving {animation:island-reveal .95s ease-in-out forwards}
+@keyframes island-reveal {to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.arrival-bubbles i{animation:none;opacity:.22}.arrival-leaving{animation-duration:.18s}}
