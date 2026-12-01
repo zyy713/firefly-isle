@@ -468,14 +468,14 @@ export default function ForestScene(props: Props) {
       const current=live.current;controls.enabled=!current.paused;
       if(current.paused)keys.clear();
       if(!current.paused){
-        const direction=new THREE.Vector3();if(current.mode==='explore'){
+        const direction=new THREE.Vector3();if(keys.size||current.boating){
           const forward=camera.getWorldDirection(new THREE.Vector3());forward.y=0;forward.normalize();
           const right=forward.clone().cross(camera.up).normalize();
           if(keys.has('w')||keys.has('arrowup'))direction.add(forward);if(keys.has('s')||keys.has('arrowdown'))direction.sub(forward);
           if(keys.has('a')||keys.has('arrowleft'))direction.sub(right);if(keys.has('d')||keys.has('arrowright'))direction.add(right);
           if(current.boating&&current.boatMove){direction.addScaledVector(forward,current.boatMove.z).addScaledVector(right,current.boatMove.x);}}
         let walking=false;
-        if(direction.lengthSq()>0){direction.normalize();if(current.boating){player.addScaledVector(direction,dt*8.5);clampSea(player);}else{const next=navigation.move(player,player.clone().addScaledVector(direction,dt*4.8));player.x=next.x;player.z=next.z;}route=[];goal=null;goalMarker.visible=false;fastTravel=false;walking=true;}
+        if(direction.lengthSq()>0){if(fastTravel)current.onTravelEnd();direction.normalize();if(current.boating){player.addScaledVector(direction,dt*8.5);clampSea(player);}else{const next=navigation.move(player,player.clone().addScaledVector(direction,dt*4.8));player.x=next.x;player.z=next.z;}route=[];goal=null;goalMarker.visible=false;fastTravel=false;walking=true;}
         else if(goal){direction.copy(goal).sub(player);direction.y=0;const distance=direction.length();if(distance<.12){player.x=goal.x;player.z=goal.z;goal=route.shift()??null;if(!goal)goalMarker.visible=false;if(!goal&&fastTravel){fastTravel=false;current.onTravelEnd();}}
           else{direction.normalize();const next=player.clone().addScaledVector(direction,Math.min(distance,dt*(current.boating?8.5:fastTravel?10:4.8)));if(current.boating)player.copy(clampSea(next));else{const moved=navigation.move(player,next);player.x=moved.x;player.z=moved.z;}walking=true;}}
         if(walking){const turn=Math.atan2(direction.x,direction.z)-visitor.rotation.y;visitor.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*10));}

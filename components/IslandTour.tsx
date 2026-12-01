@@ -43,6 +43,7 @@ export default function IslandTour({onDone}: {onDone: () => void}) {
   },[step]);
   const {cardLeft,cardTop,...frame}=position;
   return <div className="island-tour" role="dialog" aria-modal="true" aria-label="新手指引" onKeyDown={event=>{
+    if (/^(Arrow(Up|Down|Left|Right)|[wasd])$/i.test(event.key)) return;
     event.stopPropagation();
     if(event.key==='Escape')onDone();
     if(event.key==='Tab'){event.preventDefault();next.current?.focus();}

@@ -107,7 +107,7 @@ export default function Home(){
  if(!entered)return <LandingEntry onEnter={()=>{setTour(true);setEntered(true)}}/>;
  return <main className={`island-app ${boating?"is-boating":""}`}><div className="night-world-shell" inert={arriving||tour||sceneCovered||!!panel||!!current} aria-hidden={sceneCovered||!!panel||!!current}>
   <div className="scene-wrap" aria-label="夜林海岛：点击地面或使用方向键移动，接近建筑后进入项目">
-   <ForestScene mode={mode} destination={destination} onNear={setNear} onTravelEnd={handleTravelEnd} onPosition={handlePosition} onReady={handleReady} onEnter={enter} paused={arriving||tour||!!panel||project!==null||sceneCovered} onSecretNear={setSecretNear} onEnterBasement={enterBasement} onTelescopeNear={setTelescopeNear} onUseTelescope={useTelescope} boating={boating} boatMove={boatMove} onBoatNear={setBoatNear} onBoardBoat={boardBoat} sailingLitIds={litIds} onSailingIslandNear={handleIslandNear} reducedMotion={reducedMotion} onLabels={handleLabels} cameraCommand={cameraCommand}/>
+   <ForestScene mode={mode} destination={destination} onNear={setNear} onTravelEnd={handleTravelEnd} onPosition={handlePosition} onReady={handleReady} onEnter={enter} paused={arriving||!!panel||project!==null||sceneCovered} onSecretNear={setSecretNear} onEnterBasement={enterBasement} onTelescopeNear={setTelescopeNear} onUseTelescope={useTelescope} boating={boating} boatMove={boatMove} onBoatNear={setBoatNear} onBoardBoat={boardBoat} sailingLitIds={litIds} onSailingIslandNear={handleIslandNear} reducedMotion={reducedMotion} onLabels={handleLabels} cameraCommand={cameraCommand}/>
   </div>
   <div className="scene-vignette"/>
   <header className="site-header"><a className="brand" href="#" onClick={e=>{e.preventDefault();close();setDestination(null)}} aria-label="萤屿首页"><Spark/><span className="brand-name">萤屿<span>FIREFLY ISLE</span></span></a><nav className="header-nav" aria-label="主要导航"><button className="worlds-link" onClick={()=>setPanel("worlds")}><Spark/>异世界<small>03</small></button><button className="about-link" onClick={()=>setPanel("about")}>关于这里</button><button className={`directory-button ${panel==="works"?"active":""}`} ref={directoryButton} onClick={openDirectory}><span>内容目录</span><Menu size={16}/></button></nav></header>
@@ -159,6 +159,6 @@ export default function Home(){
  {stargazing&&<TelescopeView onReturn={close} returnLabel={returnLabel} reducedMotion={reducedMotion}/>}
  {basement&&<BasementView onReturn={close} returnLabel={returnLabel} reducedMotion={reducedMotion}/>}
  {arriving&&<IslandArrival ready={ready} onEntered={finishArrival}/>}
- {tour&&!arriving&&ready&&!sceneCovered&&!panel&&!current&&<IslandTour onDone={()=>{setTour(false);requestAnimationFrame(()=>directoryButton.current?.focus({preventScroll:true}));}}/>}
+ {tour&&!arriving&&ready&&!sceneCovered&&!panel&&!current&&<IslandTour onDone={()=>{setTour(false);requestAnimationFrame(()=>document.querySelector<HTMLCanvasElement>(".scene-wrap canvas")?.focus({preventScroll:true}));}}/>}
  </main>
 }
