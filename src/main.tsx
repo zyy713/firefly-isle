@@ -1,3 +1,4 @@
+import ImageSaveDialog from '../components/ImageSaveDialog';
 import {createRoot} from 'react-dom/client';
 import Home from '../app/page';
 import '../app/globals.css';
@@ -10,4 +11,4 @@ import '../app/portfolio.css';
 
 const root=document.getElementById('root');
 if(!root)throw new Error('页面入口未能载入。');
-createRoot(root).render(<Home/>);
+createRoot(root).render(<><Home/><ImageSaveDialog/></>);

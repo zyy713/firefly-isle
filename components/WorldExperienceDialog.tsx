@@ -10,12 +10,18 @@ type Props={onClose:()=>void;closeLabel?:string} & (
  | {entries:readonly WorldLandmark[];onRead:(id:string)=>void}
 );
 
+const workGalleries: Record<string, {company:string; prefix:string; images:number[]}> = {
+ 'jd-work': {company:'京东', prefix:'jd', images:[463,464,467,468,469]},
+ 'tencent-work': {company:'腾讯', prefix:'tencent', images:[465,466,472,471,470,473]},
+};
+
 export default function WorldExperienceDialog(props:Props){
  const {onClose}=props;
  const host=useRef<HTMLDivElement>(null);
  const landmark='landmark' in props?props.landmark:undefined;
  const story=landmark?WORLD_STORIES[landmark.id]:undefined;
  const projectId=story?.projectId;
+ const gallery=landmark && workGalleries[landmark.id];
  useEffect(()=>{
   const previous=document.activeElement;
   host.current?.querySelector<HTMLButtonElement>('button')?.focus();
@@ -39,6 +45,10 @@ export default function WorldExperienceDialog(props:Props){
    <h2 id="world-experience-title">{landmark?.title??'校园经历速览'}</h2>
    {'entries' in props&&<div className="story-index">{props.entries.map(entry=><button key={entry.id} onClick={()=>props.onRead(entry.id)}><Gem size={17} style={{color:entry.stone}}/>{entry.title}<ArrowUpRight size={15}/></button>)}</div>}
    {story&&<><p className="story-meta">{story.meta}</p>{story.sections.map(section=><section key={section.title}><h3>{section.title}</h3><p>{section.text}</p></section>)}</>}
+   {gallery&&<section className="work-gallery" aria-label={gallery.company+'工作展示'}>
+     <h3>工作展示</h3>
+     <div>{gallery.images.map((id,index)=><img key={id} loading="lazy" src={import.meta.env.BASE_URL+'projects/work/'+gallery.prefix+'-'+id+'.png'} alt={gallery.company+'工作展示 '+(index+1)}/>)}</div>
+   </section>}
    {story?.externalUrl&&<a className="experience-photos experience-website" href={story.externalUrl} target="_blank" rel="noopener noreferrer">打开雅思故事书<ArrowUpRight size={16}/></a>}
    {projectId!==undefined&&<ProjectPortfolio projectId={projectId}/>}
    {landmark?.photos&&'onPhotos' in props&&<><p>门前展板收藏了三张培训与团队活动照片。</p><button className="experience-photos" onClick={props.onPhotos}><Images size={17}/>看看门口的照片<ArrowUpRight size={16}/></button></>}
