@@ -150,33 +150,35 @@ export default function ForestScene(props: Props) {
     path([[-13,1],[-15.7,1.5],[-18,-.1],[portalDoors[0].x,portalDoors[0].z]],1.05);
     path([[-8,10],[-13,14],[-16,16.5],[portalDoors[1].x,portalDoors[1].z]],1.05);
     path([[15,1],[17,2.5],[19,2],[portalDoors[2].x,portalDoors[2].z]],1.05);
-    path([[-4,12],[-5,15],[-4,19],[-8,20.8]],1.05);
+    path([[0,-2],[1.5,-5],[2,-7.5],[2,-9.8]],.85);
     const pathSamples=paths.flatMap(p=>p.getPoints(70));
     const pathCells=new Map<string,THREE.Vector3[]>();const cellSize=2.5;
     for(const p of pathSamples){const key=`${Math.floor(p.x/cellSize)},${Math.floor(p.z/cellSize)}`;const list=pathCells.get(key)??[];list.push(p);pathCells.set(key,list);}
     const distanceToPath=(x:number,z:number)=>{let d=999;const cx=Math.floor(x/cellSize),cz=Math.floor(z/cellSize);for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const p of pathCells.get(`${cx+dx},${cz+dz}`)??[])d=Math.min(d,(p.x-x)**2+(p.z-z)**2);return Math.sqrt(d);};
-    const doors=BUILDINGS.map(b=>new THREE.Vector3(b.x,0,b.z+(b.id===0?3.2:b.id===1?2.8:3.8)));
+    const doors=BUILDINGS.map(b=>new THREE.Vector3(b.x,0,b.z+(b.id===0?3.2:b.id===1?2.8:b.id===4?2.2:3.8)));
     forestPortals.entries.forEach(p=>{doors[p.id]=p.door;});
     const buildings:THREE.Group[]=[];
     const lightAt=(group:THREE.Group,y:number,power=24)=>{const l=new THREE.PointLight('#ffc379',power,10,2);l.position.set(0,y,1.8);group.add(l);};
     const deck=(group:THREE.Group,w:number,d:number)=>{box(w,.24,d,wood,0,.1,0,group);for(let i=0;i<18;i++)box(w,.018,.028,darkwood,0,.23,-d/2+i*d/18,group);};
     for(const b of BUILDINGS){const g=new THREE.Group();g.position.set(b.x,groundHeight(b.x,b.z),b.z);g.userData.buildingId=b.id;scene.add(g);buildings.push(g);glow(b.x,b.z+2.8,6);lightAt(g,2.2,b.id===2?18:30);}
     forestPortals.entries.forEach(p=>buildings.push(p.group));
-    // Travello's trail station has a folded roof and an illuminated map window.
+    // A slim glazed pavilion with an open entrance facing the path.
     {
       const g=buildings[4];
-      deck(g,6.3,5.6);
-      box(5.6,2.9,4.4,wood,0,1.65,0,g);
-      for(const side of [-1,1]){
-        const roof=box(3.4,.22,5.25,copper,side*1.48,3.64,0,g);
-        roof.rotation.z=-side*.31;
+      const glass=new THREE.MeshPhysicalMaterial({color:0xc0e9df,transparent:true,opacity:.17,roughness:.14,depthWrite:false});
+      deck(g,4.0,3.2);
+      for(const x of [-1.8,1.8]){
+        box(.035,2.35,2.7,glass,x,1.45,0,g);
+        for(const z of [-1.35,1.35])box(.085,2.45,.085,copper,x,1.46,z,g);
       }
-      box(2.4,1.45,.12,warmdim,-1.3,1.85,2.25,g);
-      for(const x of [-2.45,-1.3,-.15])box(.07,1.55,.16,darkwood,x,1.85,2.32,g);
-      box(1.22,2.4,.15,warm,1.48,1.44,2.25,g);
-      box(5.95,.16,1.12,copper,0,2.89,2.58,g);
-      for(const x of [-2.7,2.7])box(.12,2.7,.12,darkwood,x,1.51,2.9,g);
-      box(1.7,.14,.7,stone,1.48,.12,3.08,g);
+      box(3.6,2.35,.035,glass,0,1.45,-1.35,g);
+      box(4.05,.07,3.15,glass,0,2.73,0,g);
+      for(const x of [-1.97,0,1.97])box(.065,.09,3.15,copper,x,2.74,0,g);
+      for(const z of [-1.55,1.55])box(4.05,.11,.08,copper,0,2.73,z,g);
+      box(3.7,.035,.045,warm,0,2.65,1.52,g);
+      box(1.25,.14,.55,wood,-.72,.68,-.85,g);
+      for(const x of [-1.2,-.25])box(.08,.48,.4,darkwood,x,.42,-.85,g);
+      box(1.35,.12,.54,stone,0,.10,1.83,g);
     }
     // 01 — a timber A-frame, open and bright towards the path.
     {
@@ -324,7 +326,7 @@ export default function ForestScene(props: Props) {
     const meadowMask=(x:number,z:number)=>{
       let clearance=Math.min(distanceToPath(x,z)-.52,cellarGrassClearance(x,z));
       clearance=Math.min(clearance,z-(-21+Math.sin(x*.16)*2+Math.cos(x*.38)*.7));
-      for(const b of BUILDINGS){const dx=Math.abs(x-b.x)-(b.id===0?3.65:3.8),dz=Math.abs(z-b.z)-(b.id===0?3.4:3.3);clearance=Math.min(clearance,Math.max(dx,dz));}
+      for(const b of BUILDINGS){const dx=Math.abs(x-b.x)-(b.id===0?3.65:b.id===4?2.15:3.8),dz=Math.abs(z-b.z)-(b.id===0?3.4:b.id===4?1.7:3.3);clearance=Math.min(clearance,Math.max(dx,dz));}
       for(const p of PORTALS)clearance=Math.min(clearance,Math.hypot(x-p.x,z-p.z)-2.35);
       const edge=smooth(clearance,0,1.8);
       const patch=.76+.14*Math.sin(x*.065+Math.sin(z*.047)*1.8)*Math.cos(z*.055)+.08*Math.sin((x+z)*.12);
@@ -389,7 +391,7 @@ export default function ForestScene(props: Props) {
     const goalMarker=new THREE.Mesh(new THREE.RingGeometry(.28,.32,32),new THREE.MeshBasicMaterial({color:'#d3d7a7',transparent:true,opacity:.5,side:THREE.DoubleSide}));goalMarker.rotation.x=-Math.PI/2;goalMarker.visible=false;scene.add(goalMarker);
     const keys=new Set<string>();const raycaster=new THREE.Raycaster();let goal:THREE.Vector3|null=null,fastTravel=false,near:number|null=null,disposed=false,raf=0,lastEmit=0;
     const clamp=(v:THREE.Vector3)=>{v.x=THREE.MathUtils.clamp(v.x,NIGHT_WORLD.walk.minX,NIGHT_WORLD.walk.maxX);v.z=THREE.MathUtils.clamp(v.z,NIGHT_WORLD.walk.minZ,NIGHT_WORLD.walk.maxZ);return v;};
-    const colliders:WalkCollider[]=[...BUILDINGS.map(b=>b.id===1||b.id===3?{kind:'circle' as const,x:b.x,z:b.z,radius:b.id===1?1.93:3.2,name:b.title}:{kind:'rect' as const,x:b.x,z:b.z,halfX:b.id===0?3.35:3.0,halfZ:b.id===0?2.8:2.45,name:b.title}),...PORTALS.flatMap(p=>[-1,1].map(side=>{const a=p.x<0?.35:-.35;return {kind:'circle' as const,x:p.x+Math.cos(a)*1.5*side,z:p.z-Math.sin(a)*1.5*side,radius:.18,name:'portal post'}})),...treePlacements.map(t=>({kind:'circle' as const,x:t.x,z:t.z,radius:.3,name:'tree'})),{kind:'circle',x:8.2,z:15.7,radius:.93,name:'telescope'},{kind:'rect',x:NIGHT_WORLD.basement.x,z:NIGHT_WORLD.basement.z,halfX:1.3,halfZ:1.65,angle:-.28,name:'cellar'}];
+    const colliders:WalkCollider[]=[...BUILDINGS.map(b=>b.id===1||b.id===3?{kind:'circle' as const,x:b.x,z:b.z,radius:b.id===1?1.93:3.2,name:b.title}:{kind:'rect' as const,x:b.x,z:b.z,halfX:b.id===0?3.35:b.id===4?1.85:3.0,halfZ:b.id===0?2.8:b.id===4?1.4:2.45,name:b.title}),...PORTALS.flatMap(p=>[-1,1].map(side=>{const a=p.x<0?.35:-.35;return {kind:'circle' as const,x:p.x+Math.cos(a)*1.5*side,z:p.z-Math.sin(a)*1.5*side,radius:.18,name:'portal post'}})),...treePlacements.map(t=>({kind:'circle' as const,x:t.x,z:t.z,radius:.3,name:'tree'})),{kind:'circle',x:8.2,z:15.7,radius:.93,name:'telescope'},{kind:'rect',x:NIGHT_WORLD.basement.x,z:NIGHT_WORLD.basement.z,halfX:1.3,halfZ:1.65,angle:-.28,name:'cellar'}];
     const navigation=createForestNavigation(colliders,NIGHT_WORLD.walk);let route:THREE.Vector3[]=[];
     const setGoal=(point:THREE.Vector3,fast:boolean)=>{route=navigation.findPath(player,point).map(p=>new THREE.Vector3(p.x,0,p.z));const end=route.at(-1);goal=route.shift()??null;fastTravel=fast&&!!goal;if(end){goalMarker.position.set(end.x,groundHeight(end.x,end.z)+.06,end.z);goalMarker.visible=true;}else goalMarker.visible=false;};
     let secretNear=false,telescopeNear=false,boatNear=false,nearSailingIsland:number|null=null;
@@ -520,7 +522,7 @@ export default function ForestScene(props: Props) {
       nightSky.update(current.reducedMotion?0:t,camera.position);
       camera.updateMatrixWorld();
       if(t-lastEmit>.1&&(!current.paused||!ready)){lastEmit=t;current.onPosition(player.x,player.z);
-        if(current.onLabels){const w=host.clientWidth,h=host.clientHeight;current.onLabels([...BUILDINGS,...PORTALS].map(b=>{const height=b.id>=4?5.5:b.id===1?8:b.id===0?6.8:4.5;const p=new THREE.Vector3(b.x,groundHeight(b.x,b.z)+height,b.z).project(camera);return{id:b.id,x:(p.x*.5+.5)*w,y:(-p.y*.5+.5)*h,visible:p.z<1&&p.z>-1&&p.x>-1.2&&p.x<1.2&&p.y>-1.2&&p.y<1.2};}));}}
+        if(current.onLabels){const w=host.clientWidth,h=host.clientHeight;current.onLabels([...BUILDINGS,...PORTALS].map(b=>{const height=b.id===4?3.2:b.id>=4?5.5:b.id===1?8:b.id===0?6.8:4.5;const p=new THREE.Vector3(b.x,groundHeight(b.x,b.z)+height,b.z).project(camera);return{id:b.id,x:(p.x*.5+.5)*w,y:(-p.y*.5+.5)*h,visible:p.z<1&&p.z>-1&&p.x>-1.2&&p.x<1.2&&p.y>-1.2&&p.y<1.2};}));}}
       if(!current.paused||!ready)composer.render();if(!ready){ready=true;current.onReady();}
     };animate();
     return()=>{disposed=true;cancelAnimationFrame(raf);travel.current=null;cancelTravel.current=null;cameraAction.current=null;boatView.current=null;orbit.current=null;controls.dispose();observer.disconnect();window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);renderer.domElement.removeEventListener('pointerdown',pointerdown,true);renderer.domElement.removeEventListener('pointermove',pointermove,true);renderer.domElement.removeEventListener('pointerup',pointerup,true);renderer.domElement.removeEventListener('pointercancel',pointercancel,true);renderer.domElement.removeEventListener('wheel',wheel);
