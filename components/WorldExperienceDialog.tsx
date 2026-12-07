@@ -1,18 +1,18 @@
 'use client';
-import {useEffect,useRef} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ArrowUpRight,X,Images,Gem} from 'lucide-react';
 import type {WorldLandmark} from '../lib/world-landmarks';
 import {WORLD_STORIES} from '../lib/world-stories';
-import ProjectPortfolio from './ProjectPortfolio';
+import ProjectPortfolio, {PortfolioReader} from './ProjectPortfolio';
 
 type Props={onClose:()=>void;closeLabel?:string} & (
  {landmark:WorldLandmark;onPhotos:()=>void;onIndex?:()=>void}
  | {entries:readonly WorldLandmark[];onRead:(id:string)=>void}
 );
 
-const workGalleries: Record<string, {company:string; prefix:string; images:number[]}> = {
- 'jd-work': {company:'京东', prefix:'jd', images:[463,464,467,468,469]},
- 'tencent-work': {company:'腾讯', prefix:'tencent', images:[465,466,472,471,470,473]},
+const workGalleries: Record<string, {company:string; prefix:string; images:[number,number,number][]}> = {
+ 'jd-work': {company:'京东', prefix:'jd', images:[[463,231,131],[464,231,130],[467,231,130],[468,120,120],[469,120,120]]},
+ 'tencent-work': {company:'腾讯', prefix:'tencent', images:[[465,241,127],[466,240,127],[472,88,156],[471,88,156],[470,327,173],[473,82,123]]},
 };
 
 export default function WorldExperienceDialog(props:Props){
@@ -22,6 +22,12 @@ export default function WorldExperienceDialog(props:Props){
  const story=landmark?WORLD_STORIES[landmark.id]:undefined;
  const projectId=story?.projectId;
  const gallery=landmark && workGalleries[landmark.id];
+ const [readerIndex,setReaderIndex]=useState<number|null>(null);
+ const pages=gallery?.images.map(([id,width,height],index)=>({
+  number:index+1, width, height, projectTitle:gallery.company+'工作展示',
+  alt:gallery.company+'工作展示 '+(index+1),
+  src:import.meta.env.BASE_URL+'projects/work/'+gallery.prefix+'-'+id+'.png'
+ }));
  useEffect(()=>{
   const previous=document.activeElement;
   host.current?.querySelector<HTMLButtonElement>('button')?.focus();
@@ -47,7 +53,10 @@ export default function WorldExperienceDialog(props:Props){
    {story&&<><p className="story-meta">{story.meta}</p>{story.sections.map(section=><section key={section.title}><h3>{section.title}</h3><p>{section.text}</p></section>)}</>}
    {gallery&&<section className="work-gallery" aria-label={gallery.company+'工作展示'}>
      <h3>工作展示</h3>
-     <div>{gallery.images.map((id,index)=><img key={id} loading="lazy" src={import.meta.env.BASE_URL+'projects/work/'+gallery.prefix+'-'+id+'.png'} alt={gallery.company+'工作展示 '+(index+1)}/>)}</div>
+     <div>{pages?.map((page,index)=><button key={page.src} type="button" aria-label={'放大查看'+page.alt} onClick={event=>{event.currentTarget.focus({preventScroll:true});setReaderIndex(index);}}>
+      <img loading="lazy" src={page.src} alt={page.alt} draggable={false}/>
+     </button>)}</div>
+     {pages && readerIndex!==null && <PortfolioReader pages={pages} index={readerIndex} onChange={setReaderIndex} onClose={()=>setReaderIndex(null)} fitSmallImages/>}
    </section>}
    {story?.externalUrl&&<a className="experience-photos experience-website" href={story.externalUrl} target="_blank" rel="noopener noreferrer">打开雅思故事书<ArrowUpRight size={16}/></a>}
    {projectId!==undefined&&<ProjectPortfolio projectId={projectId}/>}

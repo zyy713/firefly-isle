@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, ArrowRight, Expand, Maximize, Minus, Plus, X } from 'lucide-react';
 import { getPortfolioPages } from '../lib/portfolio-pages';
 
-type PortfolioPage = ReturnType<typeof getPortfolioPages>[number] & { fullSrc?: string };
+type PortfolioPage = Pick<ReturnType<typeof getPortfolioPages>[number], 'number' | 'projectTitle' | 'src' | 'width' | 'height' | 'alt'> & { fullSrc?: string };
 type ImageState = 'loading' | 'ready' | 'error';
 type Point = { x: number; y: number };
 type ReaderLayout = { width: number; height: number; canvasWidth: number; canvasHeight: number };
@@ -46,7 +46,8 @@ function PortfolioImage({ page, eager = false, onOpen }: {
   </div>;
 }
 
-function PortfolioReader({ pages, index, onChange, onClose }: {
+export function PortfolioReader({ pages, index, onChange, onClose, fitSmallImages = false }: {
+  fitSmallImages?: boolean;
   pages: PortfolioPage[];
   index: number;
   onChange: (index: number) => void;
@@ -70,7 +71,7 @@ function PortfolioReader({ pages, index, onChange, onClose }: {
   useLayoutEffect(() => { live.current = { index, onChange, onClose }; }, [index, onChange, onClose]);
 
   const page = pages[index];
-  const fit = Math.min(Math.max(1, viewport.width - 32) / page.width, Math.max(1, viewport.height - 32) / page.height, 1);
+  const fit = Math.min(Math.max(1, viewport.width - 32) / page.width, Math.max(1, viewport.height - 32) / page.height, fitSmallImages ? Infinity : 1);
   const imageWidth = page.width * fit * zoom;
   const imageHeight = page.height * fit * zoom;
   const canvasWidth = Math.max(viewport.width, imageWidth + 32);
