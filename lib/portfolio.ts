@@ -101,5 +101,6 @@ export const PROJECTS = [
     "role": "中国传媒大学 · 视觉传达设计（广告设计方向） · 2023.09 — 2027.07",
     "highlights": [],
     "demo": false
-  }
+  },
+  {title:'Travello',english:'Travello',place:'生涯驿站',category:'服务设计',year:'',role:'高中生生涯探索项目',focus:'生涯教育 / 校园服务 / 交互体验',short:'一段跨越六个学期的生涯探索旅程。',subtitle:'为中国高中生设计的三年生涯探索计划。',heading:'从一次校园探索，走向自己的选择。',description:'围绕高中三年的六个学期，Travello 将生涯探索带入校园，把兴趣、体验与反思串联起来。',cover:import.meta.env.BASE_URL+'projects/travello/28.webp',highlights:[],demo:false}
 ];

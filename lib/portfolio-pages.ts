@@ -437,4 +437,7 @@ export const PORTFOLIO_PAGES:readonly PortfolioPage[]=[
   }
 ];
 
-export function getPortfolioPages(projectId:number):PortfolioPage[]{return (projectId>=4?CAMPUS_PORTFOLIO_PAGES:PORTFOLIO_PAGES).filter(page=>projectId===3||page.projectId===projectId);}
+export function getPortfolioPages(projectId:number):PortfolioPage[]{if(projectId===6)return Array.from({length:11},(_,i)=>{
+ const number=28+i,src=import.meta.env.BASE_URL+'projects/travello/'+number+'.webp';
+ return {number,src,fullSrc:src,width:1920,height:1080,fullWidth:1920,fullHeight:1080,projectId,projectTitle:'Travello',alt:'Travello 项目画板 '+number};
+});return (projectId>=4?CAMPUS_PORTFOLIO_PAGES:PORTFOLIO_PAGES).filter(page=>projectId===3||page.projectId===projectId);}

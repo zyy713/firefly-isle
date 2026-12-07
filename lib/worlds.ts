@@ -1,8 +1,8 @@
 export type WorldId = 'school' | 'jd' | 'tencent';
 export const PORTALS = [
-  { id: 4, worldId: 'school' as const, title: '我的学校', name: '中国传媒大学', english: 'CAMPUS WORLD', x: -20, z: -3, color: '#c5acf3', short: '夕阳里的校园经历', place: '林间西侧 · 校园之门' },
-  { id: 5, worldId: 'jd' as const, title: '京东', name: '京东总部', english: 'JD · DAYLIGHT', x: -20, z: 16, color: '#ffa87b', short: '1号 · 2号 · 4号园区', place: '林间西侧 · 日光之门' },
-  { id: 6, worldId: 'tencent' as const, title: '腾讯', name: '腾讯企鹅岛', english: 'TENCENT · CAMPUS', x: 21, z: 2, color: '#79dcf2', short: '海风里的园区建筑群', place: '林间东侧 · 海风之门' },
+  { id: 5, worldId: 'school' as const, title: '我的学校', name: '中国传媒大学', english: 'CAMPUS WORLD', x: -20, z: -3, color: '#c5acf3', short: '夕阳里的校园经历', place: '林间西侧 · 校园之门' },
+  { id: 6, worldId: 'jd' as const, title: '京东', name: '京东总部', english: 'JD · DAYLIGHT', x: -20, z: 16, color: '#ffa87b', short: '1号 · 2号 · 4号园区', place: '林间西侧 · 日光之门' },
+  { id: 7, worldId: 'tencent' as const, title: '腾讯', name: '腾讯企鹅岛', english: 'TENCENT · CAMPUS', x: 21, z: 2, color: '#79dcf2', short: '海风里的园区建筑群', place: '林间东侧 · 海风之门' },
 ];
 export const WORLD_INFO = {
   school: { title: '中国传媒大学', eyebrow: 'CAMPUS WORLD / 01', subtitle: '夕阳里的校园。', description: '在短草地与暖色光线之间，走近校园地标，打开我的校园经历。', location: 'BEIJING · A PLACE FOR STORIES', color: '#c5acf3', sourceTitle: '', sourceUrl: '' },

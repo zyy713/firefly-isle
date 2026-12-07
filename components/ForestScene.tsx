@@ -150,6 +150,7 @@ export default function ForestScene(props: Props) {
     path([[-13,1],[-15.7,1.5],[-18,-.1],[portalDoors[0].x,portalDoors[0].z]],1.05);
     path([[-8,10],[-13,14],[-16,16.5],[portalDoors[1].x,portalDoors[1].z]],1.05);
     path([[15,1],[17,2.5],[19,2],[portalDoors[2].x,portalDoors[2].z]],1.05);
+    path([[-4,12],[-5,15],[-4,19],[-8,20.8]],1.05);
     const pathSamples=paths.flatMap(p=>p.getPoints(70));
     const pathCells=new Map<string,THREE.Vector3[]>();const cellSize=2.5;
     for(const p of pathSamples){const key=`${Math.floor(p.x/cellSize)},${Math.floor(p.z/cellSize)}`;const list=pathCells.get(key)??[];list.push(p);pathCells.set(key,list);}
@@ -161,6 +162,22 @@ export default function ForestScene(props: Props) {
     const deck=(group:THREE.Group,w:number,d:number)=>{box(w,.24,d,wood,0,.1,0,group);for(let i=0;i<18;i++)box(w,.018,.028,darkwood,0,.23,-d/2+i*d/18,group);};
     for(const b of BUILDINGS){const g=new THREE.Group();g.position.set(b.x,groundHeight(b.x,b.z),b.z);g.userData.buildingId=b.id;scene.add(g);buildings.push(g);glow(b.x,b.z+2.8,6);lightAt(g,2.2,b.id===2?18:30);}
     forestPortals.entries.forEach(p=>buildings.push(p.group));
+    // Travello's trail station has a folded roof and an illuminated map window.
+    {
+      const g=buildings[4];
+      deck(g,6.3,5.6);
+      box(5.6,2.9,4.4,wood,0,1.65,0,g);
+      for(const side of [-1,1]){
+        const roof=box(3.4,.22,5.25,copper,side*1.48,3.64,0,g);
+        roof.rotation.z=-side*.31;
+      }
+      box(2.4,1.45,.12,warmdim,-1.3,1.85,2.25,g);
+      for(const x of [-2.45,-1.3,-.15])box(.07,1.55,.16,darkwood,x,1.85,2.32,g);
+      box(1.22,2.4,.15,warm,1.48,1.44,2.25,g);
+      box(5.95,.16,1.12,copper,0,2.89,2.58,g);
+      for(const x of [-2.7,2.7])box(.12,2.7,.12,darkwood,x,1.51,2.9,g);
+      box(1.7,.14,.7,stone,1.48,.12,3.08,g);
+    }
     // 01 — a timber A-frame, open and bright towards the path.
     {
       const g=buildings[0];deck(g,7.2,6);box(4.6,.12,1,stone,0,.02,3.3,g);box(3.5,.12,.6,stone,0,-.04,4,g);
