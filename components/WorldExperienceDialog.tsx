@@ -11,8 +11,8 @@ type Props={onClose:()=>void;closeLabel?:string} & (
 );
 
 const workGalleries: Record<string, {company:string; prefix:string; images:[number,number,number][]}> = {
- 'jd-work': {company:'京东', prefix:'jd', images:[[463,231,131],[464,231,130],[467,231,130],[468,120,120],[469,120,120]]},
- 'tencent-work': {company:'腾讯', prefix:'tencent', images:[[465,241,127],[466,240,127],[472,88,156],[471,88,156],[470,327,173],[473,82,123]]},
+ 'jd-work': {company:'京东', prefix:'jd', images:[[463,3024,1712],[464,3024,1710],[467,3024,1710],[468,1254,1254],[469,1254,1254]]},
+ 'tencent-work': {company:'腾讯', prefix:'tencent', images:[[465,2560,1354],[466,2557,1351],[472,1536,2732],[471,1536,2732],[470,2559,1353],[473,1248,1872]]},
 };
 
 export default function WorldExperienceDialog(props:Props){
@@ -26,6 +26,7 @@ export default function WorldExperienceDialog(props:Props){
  const pages=gallery?.images.map(([id,width,height],index)=>({
   number:index+1, width, height, projectTitle:gallery.company+'工作展示',
   alt:gallery.company+'工作展示 '+(index+1),
+  fullSrc:import.meta.env.BASE_URL+'projects/work/'+gallery.prefix+'-'+id+'-full.webp',
   src:import.meta.env.BASE_URL+'projects/work/'+gallery.prefix+'-'+id+'.png'
  }));
  useEffect(()=>{
