@@ -1,4 +1,5 @@
 "use client";
+import {trackVisit} from '../lib/analytics';
 import { useState, useEffect, useRef, useCallback } from "react";
 import { ArrowUpRight, ArrowLeft, ArrowRight, X, Volume2, VolumeX, Compass, Navigation, MapPin, MoveUpRight, Menu, ChevronRight, HelpCircle, Plus, Minus, RotateCcw, Layers, Eye, DoorOpen, Telescope, Sailboat, ArrowUp, ArrowDown } from "lucide-react";
 import dynamic from "../lib/client-dynamic";
@@ -61,6 +62,7 @@ export default function Home(){
  const audioToken=useRef(0);
  const panelTrigger=useRef<HTMLElement|null>(null);
  const current=project===null?null:PROJECTS[project];
+ useEffect(()=>{if(current)trackVisit('project-'+project,current.title);},[current,project]);
  const notify=(text:string)=>{setToast(text);window.setTimeout(()=>setToast(""),3600)};
  const useTelescope=useCallback(()=>{setDestination(null);setPanel(null);setProject(null);setStargazing(true)},[]);
  const boardBoat=useCallback(()=>{setDestination(null);setPanel(null);setProject(null);setMode("explore");setBoating(true)},[]);
@@ -104,7 +106,7 @@ export default function Home(){
  const returnLabel=fromDirectory.current?"返回内容目录":undefined;
  const finishArrival=useCallback(()=>setArriving(false),[]);
  const sceneCovered=world!==null||basement||stargazing||directoryStory!==null||directoryPhoto!==null;
- if(!entered)return <LandingEntry onEnter={()=>{setTour(true);setEntered(true)}}/>;
+ if(!entered)return <LandingEntry onEnter={()=>{trackVisit("enter-island","进入小岛");setTour(true);setEntered(true)}}/>;
  return <main className={`island-app ${boating?"is-boating":""}`}><div className="night-world-shell" inert={arriving||tour||sceneCovered||!!panel||!!current} aria-hidden={sceneCovered||!!panel||!!current}>
   <div className="scene-wrap" aria-label="夜林海岛：点击地面或使用方向键移动，接近建筑后进入项目">
    <ForestScene mode={mode} destination={destination} onNear={setNear} onTravelEnd={handleTravelEnd} onPosition={handlePosition} onReady={handleReady} onEnter={enter} paused={arriving||!!panel||project!==null||sceneCovered} onSecretNear={setSecretNear} onEnterBasement={enterBasement} onTelescopeNear={setTelescopeNear} onUseTelescope={useTelescope} boating={boating} boatMove={boatMove} onBoatNear={setBoatNear} onBoardBoat={boardBoat} sailingLitIds={litIds} onSailingIslandNear={handleIslandNear} reducedMotion={reducedMotion} onLabels={handleLabels} cameraCommand={cameraCommand}/>

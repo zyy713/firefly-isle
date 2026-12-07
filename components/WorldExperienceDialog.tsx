@@ -1,4 +1,5 @@
 'use client';
+import {trackVisit} from '../lib/analytics';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ArrowUpRight,X,Images,Gem} from 'lucide-react';
 import type {WorldLandmark} from '../lib/world-landmarks';
@@ -19,6 +20,7 @@ export default function WorldExperienceDialog(props:Props){
  const {onClose}=props;
  const host=useRef<HTMLDivElement>(null);
  const landmark='landmark' in props?props.landmark:undefined;
+ useEffect(()=>{if(landmark)trackVisit("experience-"+landmark.id,landmark.title);},[landmark]);
  const story=landmark?WORLD_STORIES[landmark.id]:undefined;
  const projectId=story?.projectId;
  const gallery=landmark && workGalleries[landmark.id];
