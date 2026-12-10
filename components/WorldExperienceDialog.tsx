@@ -1,4 +1,5 @@
 'use client';
+import {schoolArt} from '../lib/school-art';
 import {trackVisit} from '../lib/analytics';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ArrowUpRight,X,Images,Gem} from 'lucide-react';
@@ -6,7 +7,7 @@ import type {WorldLandmark} from '../lib/world-landmarks';
 import {WORLD_STORIES} from '../lib/world-stories';
 import ProjectPortfolio, {PortfolioReader} from './ProjectPortfolio';
 
-type Props={onClose:()=>void;closeLabel?:string} & (
+type Props={onClose:()=>void;closeLabel?:string;initialPage?:number} & (
  {landmark:WorldLandmark;onPhotos:()=>void;onIndex?:()=>void}
  | {entries:readonly WorldLandmark[];onRead:(id:string)=>void}
 );
@@ -24,8 +25,9 @@ export default function WorldExperienceDialog(props:Props){
  const story=landmark?WORLD_STORIES[landmark.id]:undefined;
  const projectId=story?.projectId;
  const gallery=landmark && workGalleries[landmark.id];
- const [readerIndex,setReaderIndex]=useState<number|null>(null);
- const pages=gallery?.images.map(([id,width,height],index)=>({
+ const [readerIndex,setReaderIndex]=useState<number|null>(props.initialPage??null);
+ const campus=schoolArt.find(item=>item.id===landmark?.id);
+ const pages=campus?.pages??gallery?.images.map(([id,width,height],index)=>({
   number:index+1, width, height, projectTitle:gallery.company+'工作展示',
   alt:gallery.company+'工作展示 '+(index+1),
   fullSrc:import.meta.env.BASE_URL+'projects/work/'+gallery.prefix+'-'+id+'-full.webp',
@@ -54,8 +56,8 @@ export default function WorldExperienceDialog(props:Props){
    <h2 id="world-experience-title">{landmark?.title??'校园经历速览'}</h2>
    {'entries' in props&&<div className="story-index">{props.entries.map(entry=><button key={entry.id} onClick={()=>props.onRead(entry.id)}><Gem size={17} style={{color:entry.stone}}/>{entry.title}<ArrowUpRight size={15}/></button>)}</div>}
    {story&&<><p className="story-meta">{story.meta}</p>{story.sections.map(section=><section key={section.title}><h3>{section.title}</h3><p>{section.text}</p></section>)}</>}
-   {gallery&&<section className="work-gallery" aria-label={gallery.company+'工作展示'}>
-     <h3>工作展示</h3>
+   {(campus||gallery)&&<section className={campus?'work-gallery school-art':'work-gallery'} aria-label={campus?.title??gallery?.company+'工作展示'}>
+     <h3>{campus?.title??'工作展示'}</h3>
      <div>{pages?.map((page,index)=><button key={page.src} type="button" aria-label={'放大查看'+page.alt} onClick={event=>{event.currentTarget.focus({preventScroll:true});setReaderIndex(index);}}>
       <img loading="lazy" src={page.src} alt={page.alt} draggable={false}/>
      </button>)}</div>

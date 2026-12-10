@@ -1,3 +1,4 @@
+import {schoolArt} from '../lib/school-art';
 import * as THREE from 'three';
 import {WORLD_LANDMARKS} from '../lib/world-landmarks';
 import type {WorldModel} from './other-world-models';
@@ -22,6 +23,23 @@ export function createSchoolWorld():WorldModel{
  const bladeGeo=new THREE.BufferGeometry();bladeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.025,0,0,.025,0,0,.015,.17,.03],3));bladeGeo.computeVertexNormals();const blades=new THREE.InstancedMesh(bladeGeo,new THREE.MeshStandardMaterial({color:'#92b567',side:THREE.DoubleSide,roughness:1}),18000),dummy=new THREE.Object3D();let n=0;for(let i=0;i<50000&&n<18000;i++){const x=(rnd()-.5)*140,z=(rnd()-.5)*125;if(Math.abs(x)<25&&z>-13&&z<25)continue;dummy.position.set(x,0,z);dummy.rotation.y=rnd()*6.28;dummy.scale.setScalar(.7+rnd()*.9);dummy.updateMatrix();blades.setMatrixAt(n++,dummy.matrix);}blades.count=n;group.add(blades);
  for(const x of [-12,12])for(const z of [1,18]){box(3,.15,.65,x,.65,z,wood);for(const side of [-1,1])box(.12,.6,.55,x+side,z===1?.3:.3,z,cream);}
  collisionBoxes.push({minX:-1.6,maxX:5.6,minZ:8.5,maxZ:9.6});
+ const loader=new THREE.TextureLoader();
+ for(const exhibit of schoolArt)exhibit.pages.forEach((page,index)=>{
+  const x=exhibit.x+(index-(exhibit.pages.length-1)/2)*3.04;
+  for(const dx of [-1,1])box(.1,.7,.14,x+dx,.35,-.68,wood);
+  box(2.87,1.68,.14,x,1.46,-.68,wood);
+  box(2.78,1.59,.04,x,1.46,-.59,cream);
+  const map=loader.load(page.src);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.anisotropy=4;
+  textures.push(map);
+  const panel=new THREE.Mesh(new THREE.PlaneGeometry(2.64,1.485),new THREE.MeshBasicMaterial({map,toneMapped:false}));
+  panel.position.set(x,1.46,-.56);
+  panel.name=page.alt;
+  panel.userData={landmarkId:exhibit.id,artPage:index};
+  group.add(panel);
+  collisionBoxes.push({minX:x-1.47,maxX:x+1.47,minZ:-1,maxZ:-.38});
+ });
  const stones:THREE.Mesh[]=[];
  for(const landmark of WORLD_LANDMARKS){
   if(landmark.world!=='school'||!landmark.stone)continue;

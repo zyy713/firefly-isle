@@ -17,7 +17,9 @@ export default function WorldView({worldId,onReturn,returnLabel,reducedMotion,so
  const [cameraCommand,setCameraCommand]=useState<CameraCommand>();
  const landmarkNodes=useRef(new Map<string,HTMLButtonElement>());
  const placeLandmarks=useCallback((labels:WorldLandmarkLabel[])=>{for(const label of labels){const node=landmarkNodes.current.get(label.id);if(!node)continue;node.style.transform=`translate3d(${label.x.toFixed(2)}px,${label.y.toFixed(2)}px,0) translate(-50%,-100%)`;node.style.visibility=label.visible?'visible':'hidden';}},[]);
- const [experience,setExperience]=useState<string|null>(null);
+ const [experience,changeExperience]=useState<string|null>(null);
+ const [initialPage,setInitialPage]=useState<number>();
+ const setExperience=useCallback((id:string|null,page?:number)=>{setInitialPage(page);changeExperience(id)},[]);
  const closeExperience=useCallback(()=>setExperience(null),[]);
  const readingList=experience==='campus-reading';
  const campusEntries=WORLD_LANDMARKS.filter(l=>l.world==='school');
@@ -41,7 +43,7 @@ export default function WorldView({worldId,onReturn,returnLabel,reducedMotion,so
   {!ready&&<div className="world-loading"><div className="world-loading-ring"/><span>正在穿过微光</span><strong>{info.title}</strong><small>ANOTHER WORLD IS WAITING</small></div>}
   </div>
   {readingList&&<WorldExperienceDialog entries={campusEntries} onRead={setExperience} onClose={closeExperience}/>}
-  {selected&&<WorldExperienceDialog key={selected.id} landmark={selected} onIndex={worldId==='school'?()=>setExperience('campus-reading'):undefined} onClose={closeExperience} onPhotos={()=>{setExperience(null);setPhotoIndex(0)}}/>}
+  {selected&&<WorldExperienceDialog key={selected.id} initialPage={initialPage} landmark={selected} onIndex={worldId==='school'?()=>setExperience('campus-reading'):undefined} onClose={closeExperience} onPhotos={()=>{setExperience(null);setPhotoIndex(0)}}/>}
   {photoIndex!==null&&<CampusPhotoGallery index={photoIndex} onChange={setPhotoIndex} onClose={closePhotos}/>}
  </section>
 }

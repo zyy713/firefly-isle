@@ -20,7 +20,7 @@ type Props = {
   onPosition?: (x: number, z: number) => void;
   reducedMotion: boolean;
   paused?: boolean;
-  onLandmarkOpen?: (id:string) => void;
+  onLandmarkOpen?: (id:string,page?:number) => void;
   onPhotoOpen?: (index:number) => void;
   photoFocusRequest?: number;
 };
@@ -257,7 +257,7 @@ export default function OtherWorldScene(props: Props) {
       if(stoneHit){
         const nearest=raycaster.intersectObject(model.group,true)[0];
         if(!nearest||stoneHit.distance<=nearest.distance+.025){
-          clearGoal();keys.clear();live.current.onLandmarkOpen?.(stoneHit.object.userData.landmarkId);return;
+          clearGoal();keys.clear();live.current.onLandmarkOpen?.(stoneHit.object.userData.landmarkId,stoneHit.object.userData.artPage);return;
         }
       }
       const photoHit=photoTargets.length?raycaster.intersectObjects(photoTargets,true)[0]:undefined;

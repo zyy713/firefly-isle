@@ -53,3 +53,11 @@ img {-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
 
 .work-gallery > div > button {cursor:zoom-in;border:0;padding:4px;background:transparent;border-radius:10px}
 .work-gallery > div > button:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+.school-art > div {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.school-art > div > button:only-child {grid-column:1/-1}
+.school-art > div > button img {width:100%;height:auto;max-height:none;aspect-ratio:16/9}
+@media(max-width:540px){
+ .school-art > div {display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+ .school-art > div > button {flex:0 0 84%;scroll-snap-align:start}
+ .school-art > div > button:only-child {flex-basis:100%}
+}
