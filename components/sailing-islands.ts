@@ -1,3 +1,4 @@
+import {batchMarineDetails} from './marine-craft';
 import * as THREE from 'three';
 import { SAILING_ISLANDS } from '../lib/sailing';
 
@@ -15,6 +16,9 @@ export function createSailingIslands(): {
   const bark=new THREE.MeshStandardMaterial({color:'#3f4a3b',roughness:1});
   const leaves=new THREE.MeshStandardMaterial({color:'#214f42',roughness:1});
   const bronze=new THREE.MeshStandardMaterial({color:'#788876',metalness:.30,roughness:.65});
+  const copper=new THREE.MeshStandardMaterial({color:'#c19a64',roughness:.40,metalness:.32});
+  const tips=new THREE.MeshStandardMaterial({color:'#41775a',roughness:.9});
+  const petals=new THREE.MeshStandardMaterial({color:'#eaaf93',emissive:'#b37656',emissiveIntensity:.28});
   const textureCanvas=document.createElement('canvas');textureCanvas.width=textureCanvas.height=128;
   const ctx=textureCanvas.getContext('2d')!,gradient=ctx.createRadialGradient(64,64,0,64,64,64);
   gradient.addColorStop(0,'rgba(255,242,177,.7)');gradient.addColorStop(.18,'rgba(255,226,139,.4)');gradient.addColorStop(1,'rgba(255,220,120,0)');
@@ -64,7 +68,16 @@ export function createSailingIslands(): {
     for(let i=0;i<2+(index%2);i++){
       const a=.7+i*2.5+index*.6,r=entry.radius*.40,x=Math.cos(a)*r,z=Math.sin(a)*r,y=height(.40,index),h=2.4+rnd()*1.3;
       mesh(g,new THREE.CylinderGeometry(.09,.16,h*.75,7),bark,x,y+h*.375,z);
-      for(let layer=0;layer<3;layer++)mesh(g,new THREE.ConeGeometry(h*(.31-layer*.06),h*(.66-layer*.08),8),leaves,x,y+h*(.48+layer*.19),z);
+      for(let layer=0;layer<5;layer++){
+        const spread=h*(.27-layer*.039);
+        const tier=mesh(g,new THREE.ConeGeometry(spread,h*(.48-layer*.04),9),leaves,x,y+h*(.43+layer*.143),z);
+        tier.rotation.y=layer*1.647;
+        for(let branch=0;branch<7;branch++){
+          const phase=branch*6.283/7+layer*2.399+index,ox=Math.cos(phase),oz=Math.sin(phase);
+          const tuft=mesh(g,new THREE.ConeGeometry(spread*.37,spread*1.17,5),branch%3?leaves:tips,x+ox*spread*.72,tier.position.y-spread*.36,z+oz*spread*.72);
+          tuft.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(-ox,1.33,-oz).normalize());
+        }
+      }
     }
     const baseY=height(0,index);
     mesh(g,new THREE.CylinderGeometry(.64,.83,.28,9),stone,0,baseY+.11,0);
@@ -85,10 +98,45 @@ export function createSailingIslands(): {
       fragmentShader:`uniform float uTime;uniform float uRadius;uniform float uIndex;varying vec3 vLocal;varying vec3 vWorld;
         void main(){float a=atan(vLocal.z,vLocal.x),r=uRadius*(.84+.065*sin(a*3.+uIndex*.8)+.035*sin(a*5.-uIndex*.6));float d=length(vLocal.xz)-r;
           if(d<-.12||d>3.6)discard;float edge=1.-smoothstep(.1,3.6,d);float caustic=pow(max(0.,sin(vWorld.x*3.6+sin(vWorld.z*2.9+uTime*.22)))*max(0.,sin(vWorld.z*4.2-sin(vWorld.x*2.1-uTime*.18))),3.);
-          float lace=exp(-pow((d-.15-sin(uTime*.51+a*4.)*.10)/.07,2.));vec3 c=vec3(.035,.095,.090)+vec3(.10,.16,.12)*caustic+vec3(.12,.19,.16)*lace;
+          float wash=d-.23-sin(uTime*.51+a*4.)*.14-.05*sin(12.*a+uTime*.8);
+          float lace=exp(-wash*wash*58.)+.29*exp(-24.*(wash-.55)*(wash-.55));
+          vec3 c=vec3(.022,.172,.184)+vec3(.13,.25,.18)*caustic+vec3(.14,.37,.32)*lace;
           gl_FragColor=vec4(c,edge*.54);
         }`});
     const shallows=mesh(g,shallowGeo,shallowMat,0,-.17,0);shallows.name='Quiet clear water around the islet';shallows.renderOrder=2;shallows.raycast=()=>{};
+    // Salvaged brass astronomy instruments give each beacon a different profile.
+    const finialY=baseY+1.55;
+    const band=(radius:number,width:number,y:number,tilt:number,twist:number,m:THREE.Material)=>{
+      const hoop=mesh(g,new THREE.TorusGeometry(radius,width,6,36),m,0,y,0);
+      hoop.rotation.set(tilt,twist,0);return hoop;
+    };
+    for(const y of [.28,.44,1.19,1.3])band(.245,.037,baseY+y,Math.PI/2,0,copper);
+    band(.85,.046,baseY+.06,Math.PI/2,0,copper);
+    for(let k=0;k<8;k++){
+      const a=k*Math.PI/4;
+      const x=Math.sin(a),z=Math.cos(a);
+      const rail=mesh(g,new THREE.CylinderGeometry(.022,.032,.71,5),copper,x*.36,finialY,z*.36);
+      rail.scale.y=.95;
+      const post=mesh(g,new THREE.CylinderGeometry(.06,.082,.21,6),bronze,x*.77,baseY+.19,z*.77);
+      post.rotation.y=a;
+    }
+    band(.39,.025,finialY-.31,Math.PI/2,0,copper);
+    band(.39,.025,finialY+.31,Math.PI/2,0,copper);
+    for(let arc=0;arc<1+index%3;arc++)band(.65+arc*.105,.022,finialY,.24+arc*.71,.5*index+arc*.98,copper);
+    const needle=mesh(g,new THREE.OctahedronGeometry(.115),copper,0,baseY+2.25,0);needle.scale.y=2.55;
+    // Hand-cut interlocking sprays around the trunks silhouette against the sky.
+    for(let n=0;n<56;n++){
+      const a=n*2.39996+index,f=.59+.14*Math.sin(n*.92),r=entry.radius*f*shape(a,index);
+      const x=r*Math.cos(a),z=r*Math.sin(a),y=height(f,index);
+      const tuft=mesh(g,new THREE.IcosahedronGeometry(.20+.13*rnd(),0),n%4?leaves:tips,x,y+.09,z);
+      tuft.scale.set(1.32,.64+.32*rnd(),.85);
+      tuft.rotation.y=a;
+      if(n%3===0){
+        const bud=mesh(g,new THREE.IcosahedronGeometry(.05+rnd()*.037,0),petals,x+.06,y+.34,z);
+        bud.scale.set(1.2,.75,1.13);
+      }
+    }
+    batchMarineDetails(g,[core]);
     return {id:entry.id,position:new THREE.Vector3(entry.x,0,entry.z),radius:entry.radius};
   });
   group.add(grass);

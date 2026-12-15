@@ -70,10 +70,17 @@ vec3 sky(vec2 p) {
   vec2 cloudUv = vec2(p.x * 4.0 - uTime * 0.003, p.y * 7.0);
   float cloud = noise(cloudUv) * 0.6 + noise(cloudUv * 2.1 + 8.2) * 0.25;
   color += vec3(0.06, 0.11, 0.15) * pow(cloud, 3.0) * 0.55;
+  float filament=noise(cloudUv*3.6+cloud*1.8)*.57+noise(cloudUv*8.+cloud*3.)*.28+noise(cloudUv*17.)*.15;
+  float swellBand=exp(-abs(p.y-.77-.13*sin(p.x*5.2)-filament*.09)*13.);
+  color+=vec3(.07,.18,.32)*swellBand*filament*filament;
+  color+=vec3(.08,.13,.22)*smoothstep(.51,.8,cloud*.45+filament*.55);
   vec2 moonDelta = (p - vec2(0.79, 0.89)) * vec2(uResolution.x / uResolution.y, 1.0);
   float moonDistance = length(moonDelta);
   color += vec3(0.46, 0.62, 0.67) * exp(-moonDistance * 13.0) * 0.25;
   color += vec3(0.82, 0.88, 0.84) * (1.0 - smoothstep(0.012, 0.014, moonDistance)) * 0.67;
+  color+=vec3(.12,.18,.21)*exp(-moonDistance*38.);
+  float coast=.694+.022*noise(vec2(p.x*23.,1.))+.03*noise(vec2(p.x*9.,9.))+.005*noise(vec2(p.x*87.,3.));
+  color=mix(color,vec3(.049,.113,.184),smoothstep(.24,.5,abs(p.x-.59))*(1.-smoothstep(coast,coast+.003,p.y)));
   vec2 starGrid = p * vec2(180.0, 100.0);
   vec2 id = floor(starGrid), star = fract(starGrid) - 0.5;
   float visible = step(0.988, hash(id));
@@ -155,8 +162,15 @@ vec3 water(vec2 uv, float level, float depth) {
     color += vec3(0.43, 0.73, 0.72) * mix(mote * 0.32, bubble * 0.3 + mote * 0.08, isBubble) * chosen * fade;
   }
   // Keep the copy readable without flattening the floor and side lighting.
+  vec2 rays=vec2((uv.x-.78+depth*.24)/(depth+.28),depth);
+  float crystal=noise(vec2(rays.x*44.+uTime*.09,rays.y*.95+uTime*.11));
+  float shaft=noise(vec2(rays.x*13.,rays.y*1.65-uTime*.06));
+  color+=vec3(.11,.31,.32)*pow(shaft*crystal,2.)*exp(-depth*2.7)*lightSource;
+  float flicker=waves(surfaceUv*vec2(1.7,.33)+normal*.2);
+  color+=vec3(.17,.39,.36)*smoothstep(.42,.98,flicker)*exp(-depth*21.);
+  color+=vec3(.05,.095,.11)*smoothstep(.0,.9,near)*sin(floorUv.y*7.5+dune*17.)*.21;
   float quiet = exp(-pow((uv.x - 0.5) * 3.8, 2.0) - pow((uv.y - 0.43) * 4.0, 2.0));
-  color *= 1.0 - quiet * 0.10;
+  color *= 1.0 - quiet * 0.22;
   return color;
 }
 void main() {
@@ -168,6 +182,8 @@ void main() {
   if (depth < -pixel) color = sky(uv);
   else color = water(uv, level, max(0.0, depth));
   // Light catches a thick, transparent meniscus and breaks into tiny highlights.
+  float moonGlitter=exp(-abs(uv.x-.79+.02*sin(depth*168.+uTime)) * 19.);
+  color+=vec3(.31,.39,.42)*moonGlitter*smoothstep(-.002,.006,depth)*exp(-abs(depth)*34.)*(.58+.42*sin(depth*615.+sin(uv.x*87.)+uTime));
   float rim = exp(-pow(depth / 0.0025, 2.0));
   float rimGlow = exp(-abs(depth) * 145.0);
   float glint = pow(max(0.0, sin(uv.x * 83.0 + uTime * 0.4) * sin(uv.x * 39.0 - uTime * 0.21)), 3.0);

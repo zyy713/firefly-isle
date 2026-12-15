@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {batchMarineDetails,timberFinish} from './marine-craft';
 
 export function createIslandBoat(groundHeight: (x: number, z: number) => number) {
   const group = new THREE.Group(); group.name = 'Quiet wooden jetty and little boat';
@@ -113,7 +114,69 @@ export function createIslandBoat(groundHeight: (x: number, z: number) => number)
   }
   box(.27,.30,.12,blue,0,.44,-.17,driver);
   const tiller=box(.075,.07,.55,paleWood,.45,.30,-1.45,boat);tiller.rotation.y=-.36;
-  const visitorLamp=new THREE.PointLight('#ffe3ac',2.2,3.2,2);visitorLamp.position.set(-.32,.40,.23);driver.add(visitorLamp);
+  const visitorLamp=new THREE.PointLight('#ffe3ac',.85,3.2,2);visitorLamp.position.set(-.46,.49,.29);driver.add(visitorLamp);
+  // Cord lashings, brass cleats and a coil of line beside the first mooring.
+  const ring=(parent:THREE.Group,x:number,y:number,z:number,r:number,t:number,m:THREE.Material)=>{
+    const rope=new THREE.Mesh(new THREE.TorusGeometry(r,t,5,18),m);
+    rope.rotation.x=Math.PI/2;rope.position.set(x,y,z);parent.add(rope);return rope;
+  };
+  for(const z of [-18.1,-21.1,-24.2,-26.9])for(const x of [-18.22,-16.08]){
+    for(let i=0;i<3;i++)ring(dock,x,deckY+.395+i*.047,z,.1,.023,ropeMaterial);
+    ring(dock,x,deckY+.11,z,.115,.02,brass);
+  }
+  for(let i=0;i<6;i++){
+    const cord=ring(dock,-17.77,deckY+.093+.045*Math.floor(i/3),-25.56,.19+(i%3)*.05,.025,ropeMaterial);
+    cord.scale.y=1.34;cord.rotation.z=i*.11;
+  }
+  for(const z of [-21.87,-25.1]){
+    box(.18,.05,.38,brass,-16.23,deckY+.09,z,dock);
+    for(const side of [-1,1])box(.06,.09,.07,brass,-16.23,deckY+.15,z+side*.075,dock);
+    box(.084,.045,.44,brass,-16.23,deckY+.203,z,dock);
+  }
+  // Ornamental lamps along the approach. Shared emissive panes avoid more
+  // dynamic lights for every individual post in the scene.
+  for(const [x,z] of [[-18.22,-18.1],[-16.08,-18.1],[-18.22,-26.9],[-16.08,-21.1]]){
+    box(.2,.062,.2,brass,x,deckY+.69,z,dock);
+    box(.135,.223,.135,glowMaterial,x,deckY+.818,z,dock);
+    for(const s of [-1,1])for(const t of [-1,1])box(.016,.244,.016,edgeWood,x+s*.072,deckY+.82,z+t*.072,dock);
+    const shade=new THREE.Mesh(new THREE.ConeGeometry(.165,.109,6),brass);shade.position.set(x,deckY+.986,z);dock.add(shade);
+  }
+  dockLight.intensity=4.4;
+  glowMaterial.color.setRGB(3.8,2.05,.62);
+  for(const finish of [wood,paleWood,edgeWood])timberFinish(finish);
+  const lacquer=new THREE.MeshStandardMaterial({color:'#296779',roughness:.30,metalness:.14});
+  const leather=new THREE.MeshStandardMaterial({color:'#b86c3b',roughness:.77});
+  const trim=new THREE.MeshStandardMaterial({color:'#d9af69',roughness:.34,metalness:.42});
+  for(const side of [-1,1]){
+    // Conform the stripe to each hull section so it follows the bow.
+    for(const [height,radius,m] of [[.212,.052,lacquer],[.15,.014,trim],[-.02,.015,trim]] as const){
+      const pts=sections.map(([z,w])=>new THREE.Vector3(side*(w*(1-(.32-height)*.25/.9)+.012),height,z));
+      for(let i=1;i<pts.length;i++)beam(pts[i-1],pts[i],radius,m,boat);
+    }
+    for(const [z,w] of sections.slice(1,-1)){
+      const rivet=new THREE.Mesh(new THREE.IcosahedronGeometry(.026,1),trim);
+      rivet.position.set(side*w,.345,z);boat.add(rivet);
+    }
+    tube([new THREE.Vector3(.24*side,.32,1.96),new THREE.Vector3(.49*side,.32,1.68),new THREE.Vector3(.38*side,.31,1.33)],.023,trim,boat);
+    box(.066,.08,.38,leather,.62*side,.161,.65,boat);
+    for(let i=0;i<3;i++)ring(boat,.785*side,.322,-1.74+.045*i,.075,.016,ropeMaterial).rotation.x=0;
+  }
+  box(.65,.07,.45,wood,0,.295,1.52,boat);
+  box(.28,.043,.28,brass,0,.346,1.52,boat);
+  for(const s of [-1,1])for(const t of [-1,1])box(.016,.226,.016,brass,s*.076,.462,1.52+t*.076,boat);
+  // Traveller's satchel, brass clasp and scarf.
+  box(.296,.085,.132,leather,0,.552,-.186,driver);
+  box(.058,.069,.032,trim,0,.494,-.253,driver);
+  for(const x of [-.089,.089])box(.028,.27,.027,leather,x,.425,-.231,driver);
+  ring(driver,0,.642,.01,.125,.041,leather);
+  ring(driver,0,.922,.018,.189,.018,trim);
+  const scarf=box(.083,.25,.035,leather,-.153,.54,-.083,driver);scarf.rotation.z=-.39;
+  for(let i=0;i<5;i++)ring(boat,.33,-.049+i*.024,-.45,.164,.018,ropeMaterial);
+  batchMarineDetails(dock);
+  batchMarineDetails(boat,[hull,dryDeck]);
+  box(.107,.14,.107,glowMaterial,-.344,.28,.275,driver);
+  for(const y of [.20,.36])box(.147,.022,.147,brass,-.344,y,.275,driver);
+  batchMarineDetails(driver);
   boat.traverse(object => { object.userData.boat = true; });
 
   const mooringGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]);
@@ -128,18 +191,24 @@ export function createIslandBoat(groundHeight: (x: number, z: number) => number)
     ], .012, wakeMaterial, wake); mesh.renderOrder = 2;
   }
   const mooringA = new THREE.Vector3(-16.08, deckY + .45, -26.9), mooringB = new THREE.Vector3(), mooringMid = new THREE.Vector3();
+  let underway=false;
   driver.visible=false;
   let disposed = false;
   return {
     group, door, spawn,
     update(time: number, boating: boolean, position: THREE.Vector3, heading: number, speed: number) {
       const motion = Math.min(1, Math.abs(speed) / 4);
-      boat.position.copy(boating ? position : spawn); boat.position.y = .34 + Math.sin(time * .77) * .020 + Math.sin(time * 1.13 + 1.4) * .010;driver.visible=boating;
-      boat.rotation.set(Math.sin(time * .63) * .011, boating ? heading : Math.PI, Math.sin(time * .83 + .9) * .016);
+      boat.position.copy(boating ? position : spawn); const phase=(boat.position.x*.936+boat.position.z*.351)*.43-time*.61;
+      const cross=(-boat.position.x*.447+boat.position.z*.894)*.76-time*.93;
+      boat.position.y=.29+Math.sin(phase)*.075+Math.sin(cross)*.042;driver.visible=boating;
+      if(!boating)underway=false;
+      if(motion>.01)underway=true;
+      const yaw=underway?heading:Math.PI;
+      boat.rotation.set(Math.sin(time * .63) * .011,yaw,Math.sin(time * .83 + .9) * .016);
       oars.forEach((oar, index) => { const side = index ? 1 : -1; oar.rotation.x = boating ? Math.sin(time * 1.7) * .05 * motion : 0; oar.rotation.z = side * (-.08 + Math.sin(time * 1.7) * .08 * motion); });
       boat.updateMatrixWorld(true); mooringB.set(.80, .16, -.55).applyMatrix4(boat.matrixWorld); mooringMid.copy(mooringA).lerp(mooringB, .5); mooringMid.y -= .18;
       mooringGeometry.setFromPoints([mooringA, mooringMid, mooringB]); mooring.visible = !boating;
-      wake.visible = boating && motion > .025; wake.position.copy(boat.position); wake.position.y = -.23; wake.rotation.y = heading;
+      wake.visible = boating && motion > .025; wake.position.copy(boat.position); wake.position.y = -.31+Math.sin(phase)*.065; wake.rotation.y = heading;
       wake.scale.set(1 + Math.sin(time * .8) * .035, 1, .72 + motion * .38); wakeMaterial.opacity = motion * (.10 + Math.sin(time * .7) * .015);
     },
     dispose() {

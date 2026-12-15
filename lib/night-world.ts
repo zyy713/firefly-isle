@@ -6,6 +6,6 @@ export const NIGHT_WORLD = {
   basement: { x: 20.5, z: 12.5, radius: 2.7 },
 } as const;
 export function nightCameraLimits(aspect: number) {
-  const pull = Math.max(1, 1.24 / Math.max(.25, aspect));
+  const pull = Math.max(1, (aspect<.8?1.06+.18*Math.max(0,(aspect-.52)/.28):1.24) / Math.max(.25, aspect));
   return { pull, maxDistance: Math.hypot(NIGHT_WORLD.camera.height, NIGHT_WORLD.camera.depth) * pull * 1.24 };
 }

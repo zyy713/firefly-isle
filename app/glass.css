@@ -61,3 +61,11 @@ img {-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
  .school-art > div > button {flex:0 0 84%;scroll-snap-align:start}
  .school-art > div > button:only-child {flex-basis:100%}
 }
+
+.island-app .scene-intro.quiet { opacity:0 }
+@media(min-width:701px){.island-app .scene-intro{top:clamp(94px,15.5vh,148px)}.island-app .scene-intro h1{font-size:clamp(34px,min(4vw,6.25vh),61px)}}
+
+@media(max-width:640px){
+ .island-app .building-label,.island-app .building-label:hover,.island-app .building-label.is-near{padding:8px 9px;min-height:29px}
+ .island-app .building-label-text b{font-size:10.5px}
+}

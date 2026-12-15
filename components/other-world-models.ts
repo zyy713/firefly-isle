@@ -1,3 +1,4 @@
+import {finishSurface,officeGlass,treeShadows,leafSprays} from './daylight-craft';
 import * as THREE from 'three';
 import { CAMPUS4_PHOTOS } from '../lib/campus-photos';
 import { createDaylightWater } from './daylight-water';
@@ -31,17 +32,18 @@ class Campus {
   private unit = new THREE.BoxGeometry(1,1,1);
   private treeTrunk = new THREE.CylinderGeometry(1,1.35,1,6);
   private treeCrown = new THREE.IcosahedronGeometry(1,1);
+  private treeRoots:number[][]=[];
   private gardenTime={value:0};
   readonly cream=standard('#eeeee3');
   readonly pale=standard('#d6dedc');
   readonly glass=standard('#82aab5',.25,.3);
   readonly darkGlass=standard('#4b788e',.22,.32);
-  readonly lawn=standard('#8eaf79');
-  readonly trees=standard('#6f9e70');
+  readonly lawn=finishSurface(standard('#89ac61'),'lawn');
+  readonly trees=finishSurface(standard('#547d45'),'leaves');
   readonly wood=standard('#aa8664');
   readonly trunk=standard('#8a7962');
-  readonly paving=standard('#dedbca');
-  readonly road=standard('#8f9898');
+  readonly paving=finishSurface(standard('#cac6b6'),'limestone');
+  readonly road=finishSurface(standard('#697379'),'road');
   readonly white=standard('#faf9ee');
   readonly red=standard('#dc4040');
   box(w:number,h:number,d:number,x:number,y:number,z:number,m:THREE.Material,cast=true){
@@ -53,6 +55,7 @@ class Campus {
   }
   bar(key:string,w:number,h:number,d:number,x:number,y:number,z:number,m:THREE.Material,ry=0,cast=true){this.batch(key,this.unit,m,x,y,z,w,h,d,ry,cast);}
   tree(x:number,z:number,height=4.2){
+    this.treeRoots.push([x,.135,z,height]);
     this.batch('trunks',this.treeTrunk,this.trunk,x,height*.32,z,.18,height*.64,.18);
     for(let j=0;j<7;j++){const angle=j*2.4+(x+z)*.13,r=height*(j<3?.15:.20),size=height*(.28+(j%3)*.025);this.batch(j%2?'crowns':'crown-inner',this.treeCrown,this.trees,x+Math.cos(angle)*r,height*(.67+(j%3)*.075),z+Math.sin(angle)*r,size,size*(.94+j*.03),size*.92,angle);}
     for(const side of [-1,1])this.bar('tree-branches',.10,height*.30,.10,x+side*.15,height*.52,z,this.trunk,side*.4);
@@ -93,7 +96,7 @@ class Campus {
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));mesh.position.set(x,y,z);mesh.rotation.y=ry;this.group.add(mesh);return mesh;
   }
-  finish(){for(const [key,b] of this.batches){const mesh=new THREE.InstancedMesh(b.geometry,b.material,b.matrices.length);b.matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.name=key;mesh.castShadow=b.cast;mesh.receiveShadow=true;mesh.instanceMatrix.needsUpdate=true;this.group.add(mesh);}this.batches.clear();}
+  finish(){treeShadows(this.group,this.treeRoots);leafSprays(this.group,this.treeRoots);for(const [key,b] of this.batches){const mesh=new THREE.InstancedMesh(b.geometry,b.material,b.matrices.length);b.matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.name=key;mesh.castShadow=b.cast;mesh.receiveShadow=true;mesh.instanceMatrix.needsUpdate=true;this.group.add(mesh);}this.batches.clear();}
   dispose(){const geo=new Set<THREE.BufferGeometry>(),mats=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();this.group.traverse(o=>{const m=o as THREE.Mesh;if(m instanceof THREE.InstancedMesh)m.dispose();if(m.geometry)geo.add(m.geometry);if(m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(p=>{mats.add(p);const map=(p as THREE.MeshStandardMaterial).map;if(map)textures.add(map);});});geo.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
 }
 
@@ -117,7 +120,7 @@ function jdGlazing() {
   }
   const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
   map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;
-  return new THREE.MeshStandardMaterial({color:'#d5e5ee',map,roughness:.28,metalness:.26});
+  return officeGlass(new THREE.MeshStandardMaterial({color:'#a4cde6',map,roughness:.195,metalness:.39,envMapIntensity:1.45}),false);
 }
 function jdVolume(c:Campus,g:THREE.Group,x:number,z:number,w:number,d:number,h:number,y:number,glass:THREE.Material,ry=0){
   const geo=new THREE.BoxGeometry(w,h,d),uv=geo.getAttribute('uv');
@@ -136,6 +139,22 @@ function jdVolume(c:Campus,g:THREE.Group,x:number,z:number,w:number,d:number,h:n
     // straight, square massing or the wide connecting wings.
     for(let p=-w/2+.4;p<w/2;p+=2.35)for(const side of [-1,1])c.bar('jd-silver-window-fins',.045,h,.12,x+p,y+h/2,z+side*(d/2+.055),c.pale,ry,false);
     for(let p=-d/2+.4;p<d/2;p+=2.35)for(const side of [-1,1])c.bar('jd-side-window-fins',.12,h,.045,x+side*(w/2+.055),y+h/2,z+p,c.pale,ry,false);
+    // Projecting canopy, slim bronze spandrel and glazed revolving-door bay.
+    if(w>=18){
+      c.bar('jd-entry-canopy',w*.36,.14,1.35,x,2.82,z+d/2+.64,c.pale);
+      c.bar('jd-entry-underside',w*.35,.08,1.28,x,2.70,z+d/2+.64,c.darkGlass);
+      for(const sign of [-1,1]){
+        c.bar('jd-corner-bands',.15,h,.16,x+sign*(w/2-.10),h/2,z+d/2+.05,c.pale);
+        c.bar('jd-parapet',.18,.30,d,x+sign*(w/2-.08),y+h+.36,z,c.pale);
+        c.bar('jd-parapet',w,.30,.18,x,y+h+.36,z+sign*(d/2-.08),c.pale);
+      }
+      if(h>24.5&&x>0||h===30){
+        for(const dx of [-3,0,3]){
+          c.bar('jd-rooftop-plant',2.65,.61,2.25,x+dx,h+.53,z-3,c.pale);
+          for(let slat=0;slat<7;slat++)c.bar('jd-hvac-grilles',2.22,.036,.112,x+dx,h+.852,z-3.78+slat*.245,c.darkGlass,0,false);
+        }
+      }
+    }
     const entrance=c.box(w*.28,2.55,.075,x,1.30,z+d/2+.06,c.darkGlass);g.add(entrance);
     for(const dx of [-w*.14,0,w*.14])c.bar('jd-entry-frames',.065,2.58,.10,x+dx,1.3,z+d/2+.11,c.pale);
     c.bar('jd-door-handles',.035,.42,.06,x+.12,1.15,z+d/2+.17,c.cream);
@@ -217,7 +236,7 @@ export function createJDWorld(): WorldModel {
   const makeCampus=(number:number,name:string,bounds:Box,tint:string)=>{
     const g=new THREE.Group();g.name=`JD campus ${number} — ${name}`;g.userData.kind='jd-campus';g.userData.campusNumber=number;g.userData.plotBounds=bounds;c.group.add(g);
     const w=bounds.maxX-bounds.minX,d=bounds.maxZ-bounds.minZ,x=(bounds.maxX+bounds.minX)/2,z=(bounds.maxZ+bounds.minZ)/2;
-    g.add(c.box(w,.08,d,x,.015,z,standard(tint),false));
+    g.add(c.box(w,.08,d,x,.015,z,finishSurface(standard(tint),'limestone'),false));
     for(const side of [-1,1]){
       c.bar('jd-plot-curbs',w,.12,.28,x,.07,z+side*d/2,c.cream);
       c.bar('jd-plot-curbs',.28,.12,d,x+side*w/2,.07,z,c.cream);
@@ -371,7 +390,7 @@ function roundedTower(c:Campus,label:string,x:number,z:number,w:number,d:number,
   for(let j=0;j<=levels;j++)for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2,p=towerProfile(w,d,a,j/levels,organic);pos.push(p[0],.12+j/levels*h,p[1]);uv.push(i/segments,j/levels*h/1.45);}
   for(let j=0;j<levels;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+1,up=a+segments+1;idx.push(a,up,b,b,up,up+1);}
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(idx);geometry.computeVertexNormals();
-  const glazing=new THREE.MeshPhysicalMaterial({color:'#91afbd',map:glassMap,metalness:.28,roughness:.16,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.15,ior:1.46,reflectivity:.75});glazing.name='Reflective layered blue architectural glass';glazing.onBeforeCompile=shader=>{shader.vertexShader='varying vec2 vPanelUv;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPanelUv=uv;');shader.fragmentShader='varying vec2 vPanelUv;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec2 panel=floor(vPanelUv*vec2(52.,1.));float variation=fract(sin(dot(panel,vec2(71.7,23.4)))*43758.54);diffuseColor.rgb*=.84+variation*.25;float band=step(.92,fract(vPanelUv.y*.26));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.61,.46),band*.09);');};modelMesh(g,geometry,glazing);
+  const glazing=new THREE.MeshPhysicalMaterial({color:'#618ba2',map:glassMap,metalness:.41,roughness:.16,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.15,ior:1.46,reflectivity:.75});glazing.name='Reflective layered blue architectural glass';officeGlass(glazing,true);modelMesh(g,geometry,glazing);
   // One ribbon mesh per tower gives a dense rhythm of gently undulating silver
   // fins without hundreds of separate draw calls.
   const fins:number[]=[],finIndices:number[]=[];const count=44,finLevels=20;
@@ -446,6 +465,14 @@ function curvingSkywalk(c:Campus,name:string,points:THREE.Vector3[]){
 
 function centralPavilion(c:Campus,kind:'front'|'middle'|'rear',x:number,z:number,r:number){
   const g=new THREE.Group();g.name=`Tencent pavilion ${kind}`;g.userData.kind='pavilion';g.userData.form=kind==='front'?'closed concentric dome':kind==='middle'?'open terraced atrium':'green ring with pale centre';c.group.add(g);
+  // Silver radial mullions and double bronze perimeter bands articulate the low rotundas.
+  const wallTop=kind==='front'?2.44:kind==='middle'?3.45:2.9;
+  for(let i=0;i<60;i++){
+    const a=i*Math.PI/30;
+    c.bar('pavilion-mullions',.055,wallTop-.13,.095,x+Math.sin(a)*r,wallTop*.5+.05,z+Math.cos(a)*r,c.pale,a,false);
+    if(kind==='front'&&i%2===0)c.bar('sunroof-spokes',.053,.038,2.94,x+Math.sin(a)*7.85,2.754,z+Math.cos(a)*7.85,c.pale,a,false);
+  }
+  for(const level of [.15,wallTop-.14])annulus(g,x,z,r-.04,r+.102,.085,level,c.wood);
   if(kind==='front'){
     disk(g,x,z,r,2.35,.10,c.glass);
     for(const y of [.12,1.15,2.42])horizontalRing(g,x,z,r-.14,r+.14,y,c.cream);
@@ -521,6 +548,15 @@ export function createTencentWorld(): WorldModel {
   }
   // Layered stone and low salt-tolerant planting soften the waterline. The
   // coastal promenade remains a clear continuous route above the waves.
+  const railMat=standard('#748c91',.32,.45);
+  // Aim the rail along the pedestrian promenade and leave open access at the arrival plaza.
+  for(let i=0;i<146;i++){
+    const p=coastCurve.getPointAt(i/146),q=coastCurve.getPointAt((i+1)/146);
+    if(p.z>39&&Math.abs(p.x)<11)continue;
+    const ox=p.x*1.019,oz=p.z*1.019,angle=Math.atan2(q.x-p.x,q.z-p.z);
+    c.bar('promenade-post',.052,.82,.052,ox,.475,oz,railMat,angle,false);
+    for(const height of [.45,.88])c.bar('promenade-handrail',.048,.042,p.distanceTo(q)*1.022,(p.x+q.x)*.5095,height,(p.z+q.z)*.5095,railMat,angle,false);
+  }
   const rockGeo=new THREE.IcosahedronGeometry(1,1),rockMat=standard('#7f9690');
   for(let i=0;i<180;i++){
     const p=coastCurve.getPoint(i/180),outward=V(p.x,0,p.z-2).normalize(),spread=(i%4)*.24;

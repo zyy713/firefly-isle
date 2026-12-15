@@ -50,7 +50,7 @@ export function createDaylightWater(coast: Array<[number, number]>) {
         vec3 R=reflect(-V,N);float h=clamp(R.y,0.,1.);
         vec3 reflected=mix(vec3(.48,.67,.75),vec3(.20,.42,.62),pow(h,.65));
         reflected+=vec3(.09,.095,.085)*smoothstep(.64,.88,noise(R.xz/max(.24,R.y+.35)*4.+uTime*.001));
-        float depth=.65+d*.19;vec3 deep=vec3(.023,.13,.20),water=deep;
+        float depth=.72+d*.22;vec3 deep=vec3(.012,.115,.185),water=deep;
         if(d<42.){
           vec3 ray=refract(-V,N,.7502);vec2 bottom=p+ray.xz*depth/max(.27,-ray.y);
           float sandRidges=sin(bottom.y*8.+sin(bottom.x*.57)*2.1);
@@ -58,17 +58,22 @@ export function createDaylightWater(coast: Array<[number, number]>) {
           bed*=.9+.045*sandRidges+.04*noise(bottom*19.);
           bed+=vec3(.24,.29,.16)*caustic(bottom)*exp(-depth*.08);
           vec3 transmission=exp(-vec3(.40,.12,.075)*depth);
-          water=bed*transmission+deep*(1.-transmission);
+          water=mix(bed*transmission+deep*(1.-transmission),deep,smoothstep(15.,42.,d));
+          water*=mix(vec3(.54,1.03,1.15),vec3(1.),smoothstep(0.,26.,d));
         }
         vec3 color=mix(water,reflected,min(.92,fresnel+.07));
-        vec3 L=normalize(vec3(-45.,90.,55.)),H=normalize(L+V);
+        vec3 L=normalize(vec3(-67.,87.,40.)),H=normalize(L+V);
         float sparkle=pow(max(dot(N,H),0.),400.)*1.8+pow(max(dot(N,H),0.),85.)*.075;
-        color+=vec3(1.,.93,.75)*sparkle;
+        float ripple=noise(p*vec2(1.7,4.3)+uTime*.37);
+        color+=vec3(.064,.114,.133)*(ripple-.38)*fine;
+        color+=vec3(.12,.21,.24)*pow(max(.0,w.z*9.),2.)*fine;
+        color+=vec3(1.,.93,.75)*(sparkle+.39*smoothstep(.84,.99,ripple)*fine);
+        color*=.78+.22*smoothstep(.0,3.,d);
         float drift=sin(p.x*.34+uTime*.23)*.32+noise(p*.22-uTime*.025)*.7;
         float wash=1.-smoothstep(.03,.25,abs(d-(.37+drift)));
-        float foam=wash*(.1+.16*noise(p*4.+uTime*.13))*exp(-d*1.7);
+        float foam=wash*(.21+.48*noise(p*4.+uTime*.13))*exp(-d*.62);
         color=mix(color,vec3(.75,.83,.75),foam);
-        color=mix(color,vec3(.30,.47,.56),smoothstep(260.,1700.,eye)*.58);
+        color=mix(color,vec3(.30,.47,.56),smoothstep(120.,630.,eye)*.87);
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

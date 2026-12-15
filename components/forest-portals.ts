@@ -71,13 +71,21 @@ export function createForestPortals(groundHeight: (x: number, z: number) => numb
           vec2 uv=vUv+vec2(sin(vUv.y*13.+uTime*.45),cos(vUv.x*11.-uTime*.32))*.006;
           vec3 color;
           if(uKind<.5){
-            color=mix(vec3(.27,.23,.44),vec3(.67,.60,.82),uv.y);
-            float haze=exp(-length((uv-vec2(.47,.43))*vec2(2.,3.))*2.5);
-            color+=vec3(.38,.33,.39)*haze;
-            float horizon=exp(-pow((uv.y-.31-sin(uv.x*6.+uTime*.12)*.017)*38.,2.));
-            color+=vec3(.22,.20,.31)*horizon;
-            float thread=pow(.5+.5*sin(uv.y*32.+sin(uv.x*8.)+uTime*.24),14.);
-            color+=uColor*thread*.035;
+            color=mix(vec3(.99,.49,.22),vec3(.20,.16,.37),smoothstep(.4,1.,uv.y));
+            color+=vec3(1.,.78,.27)*ellipse(uv,vec2(.72,.67),vec2(.063,.047));
+            color=mix(color,vec3(.145,.265,.18),1.-smoothstep(.16,.36,uv.y));
+            float wall=block(uv,vec2(.5,.4),vec2(.39,.139));
+            color=mix(color,vec3(.39,.098,.063),wall);
+            float wings=max(block(uv,vec2(.19,.42),vec2(.094,.158)),block(uv,vec2(.81,.42),vec2(.094,.158)));
+            color=mix(color,vec3(.79,.49,.28),wings);
+            color=mix(color,vec3(.93,.64,.34),block(uv,vec2(.5,.454),vec2(.124,.195)));
+            color=mix(color,vec3(.255,.115,.041),ellipse(uv,vec2(.5,.484),vec2(.093,.07)));
+            color=mix(color,vec3(.998,.83,.55),ellipse(uv,vec2(.5,.484),vec2(.083,.061)));
+            vec2 emblem=(uv-vec2(.5,.484))*vec2(1.,1.33);
+            float sector=atan(emblem.y,emblem.x);
+            vec3 rgb=sector>.52 && sector<2.61 ? vec3(.71,.036,.013) : sector< -1.57 || sector>2.61 ? vec3(.052,.34,.114):vec3(.03,.19,.46);
+            color=mix(color,rgb,1.-smoothstep(.04,.046,length(emblem)-.021*cos(3.*sector+1.571)));
+            color=mix(color,vec3(.84,.61,.38),ellipse(uv,vec2(.5,.212),vec2(.26,.034)));
           }else if(uKind<1.5){
             color=mix(vec3(.72,.78,.74),vec3(.30,.58,.77),smoothstep(.27,.9,uv.y));
             float cloud=exp(-pow((uv.y-.87-sin(uv.x*9.+uTime*.06)*.025)*25.,2.));
@@ -141,7 +149,7 @@ export function createForestPortals(groundHeight: (x: number, z: number) => numb
           }
           float veil=.5+.5*sin(angle*3.-uTime*.50+radius*13.);
           float edge=pow(smoothstep(.65,1.,radius),2.);
-          color=mix(color,uColor*.18,edge*.4);
+          color*=.65; color=mix(color,uColor*.18,edge*.4);
           color+=uColor*edge*(.35+veil*.5);
           float motes=pow(.5+.5*sin(angle*21.+radius*27.-uTime*.7),26.)*edge;
           color+=uColor*motes*.6;

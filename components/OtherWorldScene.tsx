@@ -81,7 +81,7 @@ export default function OtherWorldScene(props: Props) {
     renderer.setPixelRatio(worldPixelRatio(props.worldId,host.clientWidth,host.clientHeight,window.devicePixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = .88;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.autoUpdate=!isJD;renderer.shadowMap.needsUpdate=true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -100,7 +100,7 @@ export default function OtherWorldScene(props: Props) {
       renderer.dispose(); canvas.remove(); setFailed(true); live.current.onReady(); return;
     }
     scene.add(model.group);
-    const setting=createWorldSetting(props.worldId);scene.add(setting.group);scene.environment=setting.environment;scene.environmentIntensity=.65;
+    const setting=createWorldSetting(props.worldId);scene.add(setting.group);scene.environment=setting.environment;scene.environmentIntensity=.30;
     const stoneTargets:THREE.Object3D[]=[];
     if(props.worldId==='school')model.group.traverse(object=>{if(typeof object.userData.landmarkId==='string')stoneTargets.push(object);});
     const photoTargets=model.photoGallery?.exhibits.map(entry=>entry.group)??[];
@@ -128,30 +128,30 @@ export default function OtherWorldScene(props: Props) {
     controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     controls.enabled = !live.current.paused; controls.update();
 
-    scene.add(new THREE.HemisphereLight(props.worldId==='school'?'#ffe5bd':'#eaf5ff', '#bdcdb0', 2.1));
-    const sun = new THREE.DirectionalLight(props.worldId==='school'?'#ffd59a':'#fff0dc',props.worldId==='school'?3.1:2.65);
-    sun.position.set(-45,props.worldId==='school'?32:90,55); sun.target.position.copy(model.focus);
+    scene.add(new THREE.HemisphereLight(props.worldId==='school'?'#ffe6dc':'#d7edff', '#899792', 1.25));
+    const sun = new THREE.DirectionalLight(props.worldId==='school'?'#ffca8e':'#fff0dc',props.worldId==='school'?3.35:3.20);
+    sun.target.position.copy(model.focus);sun.position.copy(model.focus).add(props.worldId==='school'?new THREE.Vector3(-83,35,17):isJD?new THREE.Vector3(-135,145,92):new THREE.Vector3(-67,87,40));
     const shadowSize=window.matchMedia('(max-width:700px)').matches?1024:2048;
     sun.castShadow = true; sun.shadow.mapSize.set(shadowSize, shadowSize);
-    const span = Math.max(model.bounds.maxX - model.bounds.minX, model.bounds.maxZ - model.bounds.minZ) * 0.7;
-    Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 240 });
+    const span = isJD?151:props.worldId==='school'?52:59;
+    Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: isJD?430:240 });
     sun.shadow.normalBias = 0.06; sun.shadow.bias = -0.00015;
     sun.shadow.camera.updateProjectionMatrix(); scene.add(sun, sun.target);
-    const fill = new THREE.DirectionalLight('#e7f4ff', 0.55); fill.position.set(50, 30, -60); scene.add(fill);
+    const fill = new THREE.DirectionalLight('#ccdeff', 0.36); fill.position.set(50, 30, -60); scene.add(fill);
     const skyTime={value:0};
     const sky = new THREE.Mesh(new THREE.SphereGeometry(2500, 32, 20), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, toneMapped: false,fog:false,
-      uniforms: { uTime:skyTime,top: { value: new THREE.Color(props.worldId==='school'?'#e1bb9b':'#a8cee9') }, horizon: { value: new THREE.Color(props.worldId==='school'?'#ffe8b8':'#e9f3f2') } },
+      uniforms: { uSun:{value:sun.position.clone().sub(model.focus).normalize()},uTime:skyTime,top: { value: new THREE.Color(props.worldId==='school'?'#837fa2':'#377abe') }, horizon: { value: new THREE.Color(props.worldId==='school'?'#ffcb90':'#d6ecff') } },
       vertexShader: 'varying vec3 vDirection;void main(){vDirection=position;vec4 clip=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=clip.xyww;}',
-      fragmentShader: `varying vec3 vDirection;uniform vec3 top;uniform vec3 horizon;uniform float uTime;
+      fragmentShader: `varying vec3 vDirection;uniform vec3 top;uniform vec3 uSun;uniform vec3 horizon;uniform float uTime;
         float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
         float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
         float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=noise(p)*a;p=p*2.03+vec2(13.7,9.2);a*=.5;}return v;}
-        void main(){vec3 d=normalize(vDirection);float h=pow(max(d.y,0.),.65);vec3 color=mix(horizon,top,h);
+        void main(){vec3 d=normalize(vDirection);float h=pow(max(d.y,0.),.48);vec3 color=mix(horizon,top,h);
           vec2 p=d.xz/max(.20,d.y+.32)*2.5+vec2(uTime*.0018,0.);
-          float cloud=smoothstep(.55,.79,fbm(p))*smoothstep(.02,.21,d.y);
-          color=mix(color,vec3(.94,.96,.93),cloud*.68);
-          float sun=pow(max(dot(d,normalize(vec3(-45.,90.,55.))),0.),380.);
+          float cloud=smoothstep(.47,.72,fbm(p*vec2(1.,2.55)))*smoothstep(.0,.13,d.y);
+          color=mix(color,mix(horizon,vec3(.99,.97,.94),.65),cloud*.80);
+          float l=max(dot(d,uSun),0.); float sun=pow(l,44.)*.68+pow(l,540.)*.91+smoothstep(.99975,.99988,l)*2.;
           color+=vec3(.35,.29,.16)*sun;gl_FragColor=vec4(color,1.);
           #include <colorspace_fragment>
         }`,
