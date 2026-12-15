@@ -1,3 +1,4 @@
+import crestURL from './cuc-crest.svg?url';
 import * as THREE from 'three';
 import { PORTALS } from '../lib/worlds';
 
@@ -36,12 +37,23 @@ export function createForestPortals(groundHeight: (x: number, z: number) => numb
         Math.sin(angle) * 1.51, 2.15 + Math.cos(angle) * 2.08, .015);
       tick.rotation.z = -angle;
     }
+    // Use the same seal on the small portal facade, with a smaller GPU texture.
+    const seal = portal.worldId === 'school' ? new THREE.TextureLoader().load(crestURL, texture => {
+      const thumbnail = document.createElement('canvas');
+      thumbnail.width = thumbnail.height = 256;
+      const ctx = thumbnail.getContext('2d')!;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(texture.image, 0, 0, 256, 256);
+      texture.image = thumbnail;
+      texture.needsUpdate = true;
+    }) : null;
+    if (seal) seal.colorSpace = THREE.SRGBColorSpace;
     const fillMaterial = new THREE.ShaderMaterial({
-      uniforms: { uTime: clock, uKind: { value: index }, uColor: { value: color } },
+      uniforms: { uSeal: { value: seal }, uTime: clock, uKind: { value: index }, uColor: { value: color } },
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `
-        varying vec2 vUv;uniform float uTime;uniform float uKind;uniform vec3 uColor;
+        varying vec2 vUv;uniform float uTime;uniform float uKind;uniform vec3 uColor;uniform sampler2D uSeal;
         float block(vec2 p,vec2 c,vec2 halfSize){vec2 d=abs(p-c)-halfSize;return 1.-smoothstep(-.003,.003,max(d.x,d.y));}
         float ellipse(vec2 p,vec2 c,vec2 size){return 1.-smoothstep(.97,1.03,length((p-c)/size));}
         vec3 silverTower(vec3 background,vec2 uv,vec2 base,float width,float height){
@@ -79,12 +91,11 @@ export function createForestPortals(groundHeight: (x: number, z: number) => numb
             float wings=max(block(uv,vec2(.19,.42),vec2(.094,.158)),block(uv,vec2(.81,.42),vec2(.094,.158)));
             color=mix(color,vec3(.79,.49,.28),wings);
             color=mix(color,vec3(.93,.64,.34),block(uv,vec2(.5,.454),vec2(.124,.195)));
-            color=mix(color,vec3(.255,.115,.041),ellipse(uv,vec2(.5,.484),vec2(.093,.07)));
-            color=mix(color,vec3(.998,.83,.55),ellipse(uv,vec2(.5,.484),vec2(.083,.061)));
-            vec2 emblem=(uv-vec2(.5,.484))*vec2(1.,1.33);
-            float sector=atan(emblem.y,emblem.x);
-            vec3 rgb=sector>.52 && sector<2.61 ? vec3(.71,.036,.013) : sector< -1.57 || sector>2.61 ? vec3(.052,.34,.114):vec3(.03,.19,.46);
-            color=mix(color,rgb,1.-smoothstep(.04,.046,length(emblem)-.021*cos(3.*sector+1.571)));
+            vec2 sealUV=(uv-vec2(.5,.484))/vec2(.210,.1525)+.5;
+            float edgeDist=length(sealUV-.5);
+            vec3 ink=texture2D(uSeal,clamp(sealUV,0.,1.)).rgb;
+            color=mix(color,vec3(.40,.185,.048),1.-smoothstep(.50,.54,edgeDist));
+            color=mix(color,ink*vec3(1.,.95,.88),1.-smoothstep(.47,.5,edgeDist));
             color=mix(color,vec3(.84,.61,.38),ellipse(uv,vec2(.5,.212),vec2(.26,.034)));
           }else if(uKind<1.5){
             color=mix(vec3(.72,.78,.74),vec3(.30,.58,.77),smoothstep(.27,.9,uv.y));
@@ -156,6 +167,7 @@ export function createForestPortals(groundHeight: (x: number, z: number) => numb
           gl_FragColor=vec4(color,.87+edge*.09);
         }`,
     });
+    if (seal) fillMaterial.addEventListener('dispose', () => seal.dispose());
     const fill = add(new THREE.CircleGeometry(1, 96), fillMaterial, 0, 2.15, .025);
     fill.scale.set(1.30, 1.79, 1);
     const pool = add(new THREE.PlaneGeometry(6.2, 6.2), new THREE.ShaderMaterial({

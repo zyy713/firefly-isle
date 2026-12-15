@@ -1,3 +1,4 @@
+import crestURL from './cuc-crest.svg?url';
 import {finishSurface,leafSprays,treeShadows} from './daylight-craft';
 import {schoolArt} from '../lib/school-art';
 import * as THREE from 'three';
@@ -15,11 +16,39 @@ export function createSchoolWorld():WorldModel{
  const collisionBoxes:Array<{minX:number;maxX:number;minZ:number;maxZ:number}>=[];
  for(const [x,w,h,d,z] of [[0,13,15,7,-8],[-14,9,11,8,-6],[14,9,10.6,8,-6]]){box(w,h,d,x,h*.5,z,stone);box(w+.18,.25,d+.18,x,h+.1,z,cream);for(const xx of [-w/2,w/2])box(.16,.9,d+.12,x+xx,h+.55,z,cream);for(const zz of [-d/2,d/2])box(w,.9,.16,x,h+.55,z+zz,cream);box(w+.8,.28,d+.7,x,.14,z,red);collisionBoxes.push({minX:x-w/2-.3,maxX:x+w/2+.3,minZ:z-d/2-.3,maxZ:z+d/2+.3});}
  for(const x of [-8.9,8.9]){box(6.2,8.2,3.5,x,4.1,-7,red);for(let i=0;i<34;i++)box(.055,8.05,.15,x-3+i*.18,4.1,-5.16,wood);collisionBoxes.push({minX:x-3.2,maxX:x+3.2,minZ:-8.8,maxZ:-5});}
- const logo=document.createElement('canvas');logo.width=logo.height=768;const c=logo.getContext('2d')!;c.fillStyle='#f4edce';c.beginPath();c.arc(384,384,370,0,Math.PI*2);c.fill();c.strokeStyle='#b6983a';c.lineWidth=7;for(const r of [366,297]){c.beginPath();c.arc(384,384,r,0,Math.PI*2);c.stroke();}c.fillStyle='#8b7734';c.textAlign='center';c.textBaseline='middle';c.font='25px sans-serif';const label='COMMUNICATION UNIVERSITY OF CHINA';Array.from(label).forEach((ch,i)=>{c.save();c.translate(384,384);c.rotate(-Math.PI*.93+i/(label.length-1)*Math.PI*1.86);c.translate(0,-329);c.fillText(ch,0,0);c.restore()});c.font='40px sans-serif';c.fillText('中国传媒大学',384,714);
- for(const [i,color]of ['#c94632','#3e8051','#2f7b9a'].entries()){c.save();c.translate(384,388);c.rotate(i*Math.PI*2/3);c.beginPath();c.moveTo(0,-267);c.bezierCurveTo(45,-160,134,-31,32,35);c.bezierCurveTo(-33,66,-38,-61,0,-267);c.closePath();c.fillStyle=color;c.fill();c.lineWidth=6;c.stroke();c.restore();}
- const texture=new THREE.CanvasTexture(logo);texture.colorSpace=THREE.SRGBColorSpace;textures.push(texture);const emblem=new THREE.Mesh(new THREE.CircleGeometry(4.25,80),new THREE.MeshBasicMaterial({map:texture}));emblem.position.set(0,9,-4.45);group.add(emblem);
+ // A wall-mounted enamel disc with a metal backing and a sunlit rolled lip.
+ const faceMap=new THREE.TextureLoader().load(crestURL);
+ faceMap.colorSpace=THREE.SRGBColorSpace;
+ faceMap.anisotropy=8;
+ textures.push(faceMap);
+ const radius=4.55,centreY=9.12,frontZ=-4.14;
+ const brass=new THREE.MeshStandardMaterial({color:'#e6b843',metalness:.46,roughness:.32});
+ const enamel=new THREE.MeshStandardMaterial({
+   map:faceMap,emissiveMap:faceMap,emissive:'#fff9f3',emissiveIntensity:.48,
+   bumpMap:faceMap,bumpScale:-.018,roughness:.59,toneMapped:false,
+ });
+ const mount=new THREE.Mesh(new THREE.CylinderGeometry(radius+.045,radius+.045,.34,144),brass);
+ mount.rotation.x=Math.PI/2;
+ mount.position.set(0,centreY,frontZ-.18);
+ mount.castShadow=true;
+ group.add(mount);
+ const face=new THREE.Mesh(new THREE.CircleGeometry(radius,144),enamel);
+ face.name='中国传媒大学 · Communication University of China';
+ face.position.set(0,centreY,frontZ);
+ group.add(face);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(radius+.007,.064,12,144),brass);
+ rim.position.set(0,centreY,frontZ);
+ group.add(rim);
+ // Shallow gilt caps sit over the three nib terminals in the original artwork.
+ const stud=new THREE.SphereGeometry(.185,24,12);
+ for(const [u,v] of [[33.83,2.36],[6.52,49.83],[61.16,50.1]]){
+   const cap=new THREE.Mesh(stud,brass);
+   cap.position.set((u/67.779-.5)*radius*2,centreY+(.5-v/67.779)*radius*2,frontZ);
+   cap.scale.z=.45;
+   group.add(cap);
+ }
  const text=(value:string,x:number,y:number,z:number,width:number,size=42)=>{const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;const ctx=canvas.getContext('2d')!;ctx.clearRect(0,0,1024,256);ctx.fillStyle='#65513a';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`500 ${size}px sans-serif`;ctx.fillText(value,512,128);const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;textures.push(map);const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,width/4),new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false}));mesh.position.set(x,y,z);group.add(mesh);};
- text('弘道崇德  经世致用',0,3.05,-4.44,11);text('立德敬业',-14,6,-1.94,7);text('博学竞先',-14,4.4,-1.94,7);text('中国传媒大学',14,6.3,-1.94,7,42);text('COMMUNICATION UNIVERSITY OF CHINA',14,5.55,-1.94,7,21);
+ text('弘道崇德  经世致用',0,2.93,-4.44,11,89);text('立德敬业',-14,6,-1.94,7);text('博学竞先',-14,4.4,-1.94,7);text('中国传媒大学',14,6.3,-1.94,7,42);text('COMMUNICATION UNIVERSITY OF CHINA',14,5.55,-1.94,7,21);
  for(const [x,w,h,z] of [[0,13,15,-4.5],[-14,9,11,-2],[14,9,10.6,-2]]){
    for(const side of [-1,1]){
      box(.12,h-.25,.18,x+side*(w*.5-.29),h*.5,z+.052,cream);
@@ -33,7 +62,6 @@ export function createSchoolWorld():WorldModel{
  stroll.moveTo(-3.2,-31);stroll.bezierCurveTo(-4.2,-25,-1,-20.8,-.4,-17);
  stroll.lineTo(3.5,-17);stroll.bezierCurveTo(3.25,-21.5,.45,-26,1.7,-31);stroll.closePath();
  const spur=new THREE.Mesh(new THREE.ShapeGeometry(stroll,24),paving);spur.rotation.x=-Math.PI/2;spur.position.y=.024;spur.receiveShadow=true;group.add(spur);
- const seal=new THREE.Mesh(new THREE.TorusGeometry(4.17,.084,8,80),gold);seal.position.set(0,9,-4.33);seal.castShadow=true;group.add(seal);
  for(const side of [-1,1]){
    for(let i=0;i<6;i++)box(4.7,.075,.13,side*8.5,.87+i*1.34,-5.01,red);
  }
