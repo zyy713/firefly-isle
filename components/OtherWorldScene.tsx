@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import {storyBubble} from './story-bubble';
+import homeVista from './home-vista.webp';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { CameraCommand } from './ForestScene';
@@ -24,28 +26,6 @@ type Props = {
   onPhotoOpen?: (index:number) => void;
   photoFocusRequest?: number;
 };
-
-function portalTexture() {
-  const canvas = document.createElement('canvas'); canvas.width = canvas.height = 256;
-  const context = canvas.getContext('2d')!;
-  const gradient = context.createRadialGradient(128, 135, 6, 128, 128, 128);
-  gradient.addColorStop(0, 'rgba(192,227,207,0.94)');
-  gradient.addColorStop(0.48, 'rgba(83,145,140,0.92)');
-  gradient.addColorStop(0.88, 'rgba(40,85,96,0.95)');
-  gradient.addColorStop(1, 'rgba(25,63,80,1)');
-  context.fillStyle = gradient; context.fillRect(0, 0, 256, 256);
-  // A quiet echo of the forest on the other side of the door.
-  context.fillStyle = 'rgba(26,73,70,0.5)';
-  for (const [x, y, h] of [[33, 218, 100], [71, 233, 134], [194, 228, 130], [230, 228, 170]]) {
-    context.beginPath(); context.moveTo(x - 34, y); context.lineTo(x, y - h); context.lineTo(x + 34, y); context.fill();
-  }
-  context.fillStyle = '#f4f3ca';
-  for (const [x, y, size] of [[91, 153, 2], [157, 193, 2], [131, 122, 1.5], [58, 205, 1.5]]) {
-    context.beginPath(); context.arc(x, y, size, 0, Math.PI * 2); context.fill();
-  }
-  const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
 
 function returnLabel() {
   const canvas = document.createElement('canvas'); canvas.width = 384; canvas.height = 96;
@@ -116,7 +96,9 @@ export default function OtherWorldScene(props: Props) {
     const camera = new THREE.PerspectiveCamera(44, 1, (isJD||props.worldId==='school')?.45:.12, isJD?1200:6000);
     const baseTarget = model.camera.target.clone();
     const baseOffset = model.camera.position.clone().sub(baseTarget);
-    const fog = new THREE.Fog(props.worldId==='school'?'#eddab8':'#dbeaf0', baseOffset.length() * 0.95, baseOffset.length() * 4.2);
+    const campus=props.worldId==='school';
+    const mistStart=campus?.95:.73,mistEnd=campus?4.2:isJD?2.64:4.94;
+    const fog = new THREE.Fog(campus?'#eddab8':isJD?'#e0e9f1':'#c2d8e7', baseOffset.length()*mistStart,baseOffset.length()*mistEnd);
     scene.fog = fog;
     camera.position.copy(model.camera.position); camera.lookAt(baseTarget);
     const controls = new OrbitControls(camera, canvas); controlsRef.current = controls;
@@ -185,13 +167,8 @@ export default function OtherWorldScene(props: Props) {
     portal.position.copy(portalPosition);
     const portalBase = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.95, 0.16, 48), new THREE.MeshStandardMaterial({ color: '#ecefe5', roughness: 0.8 }));
     portalBase.position.y = 0.08; portalBase.receiveShadow = true; portal.add(portalBase);
-    const portalRim = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.075, 12, 64), new THREE.MeshStandardMaterial({ color: '#f9fff3', emissive: '#b8dcd1', emissiveIntensity: 0.28, roughness: 0.32, metalness: 0.18 }));
-    portalRim.position.y = 1.58; portalRim.castShadow = !isJD; portal.add(portalRim);
-    const portalImage = portalTexture();
-    const portalFace = new THREE.Mesh(new THREE.CircleGeometry(1.27, 64), new THREE.MeshBasicMaterial({ map: portalImage, side: THREE.DoubleSide, transparent: true, opacity: 0.96 }));
-    portalFace.position.y = 1.58; portal.add(portalFace);
-    const portalHalo = new THREE.Mesh(new THREE.TorusGeometry(1.47, 0.018, 6, 64), new THREE.MeshBasicMaterial({ color: '#b8d9cc', transparent: true, opacity: 0.45 }));
-    portalHalo.position.y = 1.58; portal.add(portalHalo);
+    const returnBubble=storyBubble(homeVista,'#8bdfdd',1.45,1.73,0,true);
+    portal.add(returnBubble.root);
     const labelImage = returnLabel();
     const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelImage, transparent: true, depthWrite: false }));
     label.position.y = 3.45; label.scale.set(3.7, 0.925, 1); portal.add(label); scene.add(portal);
@@ -332,8 +309,8 @@ export default function OtherWorldScene(props: Props) {
       controls.maxDistance = props.worldId==='school'?baseOffset.length()*mobilePull*1.18:Math.max(360,baseOffset.length()*mobilePull*1.7);
       if(isJD){const depth=jdCameraDepth(camera.position.distanceTo(controls.target),controls.maxDistance);camera.near=depth.near;camera.far=depth.far;}
       else camera.far = Math.max(6000,controls.maxDistance + 700);
-      fog.near = baseOffset.length() * mobilePull * 0.95;
-      fog.far = baseOffset.length() * mobilePull * 4.2;
+      fog.near = baseOffset.length() * mobilePull * mistStart;
+      fog.far = baseOffset.length() * mobilePull * mistEnd;
       if (!customized) fitOverview();
       camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     };
@@ -346,9 +323,8 @@ export default function OtherWorldScene(props: Props) {
     const landmarks=WORLD_LANDMARKS.filter(l=>l.world===props.worldId).map(l=>({point:new THREE.Vector3(l.x,l.y,l.z),label:{id:l.id,x:0,y:0,visible:false}}));
     const projected=new THREE.Vector3();
     const labelFrames=landmarks.map(l=>l.label);
-    const fineFins:THREE.Object3D[]=[];
     if(isJD){
-      model.group.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false;if(o.name==='jd-silver-window-fins'||o.name==='jd-side-window-fins'){o.visible=false;fineFins.push(o);}});
+      model.group.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false;});
       setting.group.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false;});
       scene.matrixAutoUpdate=false;
     }
@@ -399,14 +375,11 @@ export default function OtherWorldScene(props: Props) {
         skyTime.value=motionTime;
         portal.rotation.y = Math.atan2(camera.position.x - portalPosition.x, camera.position.z - portalPosition.z);
         const close = Math.hypot(player.x - portalPosition.x, player.z - portalPosition.z) < 3;
-        portalHalo.scale.setScalar(1 + (current.reducedMotion ? 0 : Math.sin(motionTime * 1.8) * 0.025));
-        (portalRim.material as THREE.MeshStandardMaterial).emissiveIntensity = close ? 0.65 : 0.28;
-        (portalHalo.material as THREE.MeshBasicMaterial).opacity = close ? 0.85 : 0.45;
+        returnBubble.update(motionTime,close);
       }
       if(isJD){
         const distance=camera.position.distanceTo(controls.target),depth=jdCameraDepth(distance,controls.maxDistance);
         if(Math.abs(camera.near-depth.near)>.0001||camera.far!==depth.far){camera.near=depth.near;camera.far=depth.far;camera.updateProjectionMatrix();}
-        for(const fin of fineFins){if(distance<75)fin.visible=true;else if(distance>95)fin.visible=false;}
       }
       sky.position.copy(camera.position); camera.updateMatrixWorld();
       if (time - lastEmit > 0.1) { lastEmit = time; current.onPosition?.(player.x, player.z); }

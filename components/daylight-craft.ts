@@ -55,37 +55,107 @@ export function finishSurface(material:THREE.MeshStandardMaterial,finish:Finish)
   return material;
 }
 
-// A second optical layer behind the mullions. Adjacent offices have different
-// blind heights and sunlit ceilings. Subpixel details fade at overview scale.
-export function officeGlass(mat:THREE.MeshStandardMaterial,curved:boolean){
-  mat.customProgramCacheKey=()=>curved?'bay-office-v2':'city-office-v2';
+// Curtain walls in two finishes. UVs count individual panes and storeys.
+// The painted reflection is continuous across bays and follows the view, while
+// the light inside the offices stays attached to each floor.
+export function officeGlass(kind:'bay'|'city'){
+  const bay=kind==='bay';
+  const mat=new THREE.MeshStandardMaterial({
+    color:bay?'#739fc0':'#a2c4d7',roughness:bay?.35:.42,metalness:bay?.32:.24,envMapIntensity:.4
+  });
+  mat.name=bay?'Pearl fins · blue bay glass':'Silver bands · sky glass';
+  mat.customProgramCacheKey=()=>kind+'-curtain-wall-v3';
   mat.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec2 vBay;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      vBay=uv*${curved?'vec2(44.,1.)':'vec2(4.,4.)'};`);
-    shader.fragmentShader='varying vec2 vBay;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      vec2 cell=floor(vBay),f=fract(vBay);
-      vec3 v=fract(vec3(cell.xyx)*vec3(.1031,.11369,.13787));
-      v+=dot(v,v.yzx+19.19);
-      float rnd=fract((v.x+v.y)*v.z);
-      float closeUp=1.-smoothstep(.18,.87,max(fwidth(vBay.x),fwidth(vBay.y)));
-      float roof=step(.74+.15*rnd,f.y);
-      float slats=(.5+.5*cos(f.y*113.))*step(.41,rnd)*step(1.-rnd*.51,f.y);
-      float strip=step(.15,f.x)*step(f.x,.84)*step(.80,f.y)*step(f.y,.86);
-      diffuseColor.rgb*=.61+.36*rnd+.14*closeUp*slats;
-      diffuseColor.rgb+=vec3(.077,.084,.089)*roof*closeUp;
-      diffuseColor.rgb+=vec3(.7,.48,.19)*strip*step(.67,rnd)*closeUp;
-      `).replace('#include <opaque_fragment>',`
-        vec3 eyeRay=normalize(vViewPosition);
-        vec3 reflectedRay=inverseTransformDirection(reflect(-eyeRay,normal),viewMatrix);
-        float skyline=reflectedRay.y+.017*(rnd-.5);
-        float skyBlend=smoothstep(-.14,.24,skyline);
-        vec3 glassTint=mix(vec3(.025,.075,.109),vec3(.28,.49,.65),skyBlend);
-        float cloudBand=sin(reflectedRay.x*17.+reflectedRay.z*13.+skyline*24.)*.033;
-        float streak=exp(-abs(skyline-.18+cloudBand)*16.);
-        float fres=pow(1.-clamp(dot(eyeRay,normal),0.,1.),3.);
-        outgoingLight=outgoingLight*${curved?'.76':'.94'}+(glassTint+vec3(.23,.23,.20)*streak)*(.34+fres*.53);
-        outgoingLight+=vec3(.22,.13,.041)*step(.939,rnd)*(.4+roof*.6)*closeUp;
-        #include <opaque_fragment>`);
+    const coords='varying vec2 vPane; varying vec3 vFacade; varying float vBuilding;\n';
+    shader.vertexShader=coords+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      vPane=uv;
+      vFacade=(modelMatrix*vec4(position,1.)).xyz;
+      vBuilding=dot(modelMatrix[3].xz,vec2(.1371,.3197));`);
+    shader.fragmentShader=coords+`
+      float officeRand(vec2 p){
+        vec3 o=fract(p.xyx*vec3(.1031,.11369,.13787));
+        o+=dot(o,o.yzx+19.19);
+        return fract((o.x+o.y)*o.z);
+      }
+      // A line fades into its average coverage at sub-pixel sizes.
+      float reveal(float d,float w,float aa){
+        float b=max(.001,aa*.52);
+        float line=1.-smoothstep(max(0.,w-b),w+b,d);
+        return line*min(1.,w/b);
+      }
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 eye=normalize(vViewPosition);
+      vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+      vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+      vec2 aa=max(fwidth(vPane),vec2(.0003)),cell=floor(vPane),pane=fract(vPane);
+      vec2 fine=1.-smoothstep(vec2(.15),vec2(.9),aa);
+      float detail=fine.x*fine.y;
+      float room=officeRand(cell+vBuilding);
+      float row=officeRand(vec2(cell.y,vBuilding));
+      float strip=officeRand(vec2(floor(cell.x/3.),vBuilding+cell.y));
+      float floorY=vFacade.y;
+      float height=smoothstep(.0,34.,floorY);
+      float edge=pow(1.-clamp(dot(eye,normal),0.,1.),2.);
+      float lightSide=smoothstep(-.8,.95,dot(worldN,vec3(-.76,.0,.56)));
+      float elevation=ray.y+floorY*.014;
+      float bearing=dot(ray.xz,vec2(.71,.64));
+      float shine=smoothstep(-.14,.38,elevation+.055*sin(bearing*6.+1.));
+      float haze=exp(-abs(elevation+.18+sin(bearing*7.+.1)*.058)*6.);
+      float gleam=pow(max(0.,dot(ray.xz,vec2(-.81,.58))),5.);
+      // Soft clouds and a low violet reflection of distant rooflines.
+      float wave=sin(12.*bearing+elevation*8.+vBuilding*.21);
+      float cloud=smoothstep(.60,1.3,wave*.47+sin(elevation*14.+bearing*3.8)*.65+.33);
+      float skyline=smoothstep(-.43,-.16,elevation+sin(bearing*16.)*.07+wave*.05);
+      float paneSeam=reveal(min(pane.x,1.-pane.x),.017,aa.x);
+      float rail=reveal(min(pane.y,1.-pane.y),.02,aa.y);
+      float inset=smoothstep(.0,.25,pane.y)*smoothstep(.0,.22,1.-pane.y);
+      float curtain=1.-smoothstep(.008,.07,abs(pane.y-.86));
+      float lamps=smoothstep(.035,.14,min(pane.x,1.-pane.x));
+      vec3 honey=vec3(1.,.64,.31);
+      vec3 pearl=vec3(.75,.83,.86);
+      vec3 paneColor;
+      ${bay?`
+      // Shenzhen: satin uprights and long folds of cool light wrapping the sea-facing towers.
+      float fold=.5+.5*sin(6.2*bearing+ray.z*3.+height*1.1);
+      float glint=pow(max(0.,dot(ray.xz,vec2(.93,.355))),8.);
+      paneColor=mix(vec3(.017,.044,.09),vec3(.09,.237,.315),fold*.74+.2*skyline);
+      paneColor+=vec3(.08,.15,.23)*(.48*height+.33*shine)+vec3(.09,.115,.14)*lightSide*lightSide;
+      paneColor+=vec3(.06,.095,.122)*cloud+vec3(.14,.105,.095)*haze;
+      paneColor+=vec3(.54,.41,.30)*gleam+vec3(.21,.36,.39)*glint;
+      paneColor*=.68+.24*lightSide+.07*(room-.5)*detail+.07*(row-.5)*fine.y;
+      paneColor*=1.-.27*rail-.14*(1.-inset)*fine.y;
+      float lightBand=smoothstep(.76,.85,row)*smoothstep(.24,.57,strip);
+      float glow=lightBand*.60+smoothstep(.91,1.,room)*.31;
+      paneColor=mix(paneColor,vec3(.57,.40,.215),glow*(.21+.47*inset)*detail);
+      paneColor+=honey*curtain*lamps*glow*.92*detail;
+      float silver=reveal(min(pane.x,1.-pane.x),.07,aa.x);
+      paneColor*=1.-.32*reveal(abs(pane.x-.105),.043,aa.x);
+      paneColor=mix(paneColor,pearl*(.29+.38*lightSide),silver*.82);
+      `:`
+      // Beijing: alternating clear strips and blue-silver fritted glass between floors.
+      paneColor=mix(vec3(.022,.064,.139), vec3(.174,.328,.45),.08+.79*height+.13*shine);
+      paneColor+=vec3(.088,.15,.213)*lightSide*lightSide+vec3(.097,.094,.10)*haze;
+      paneColor+=vec3(.038,.05,.069)*cloud+vec3(.27,.22,.205)*gleam;
+      paneColor*=.45+.13*skyline+.42*lightSide+.065*(room-.5)*detail;
+      float opaqueBand=smoothstep(.69-aa.y*.34,.74+aa.y*.34,pane.y)*fine.y;
+      paneColor*=1.-.17*opaqueBand-.30*rail-.23*paneSeam;
+      paneColor+=.095*pearl*reveal(abs(pane.y-.695),.025,aa.y);
+      // A milky, sloped sky glint across the upper glass. Keep the reflection
+      // independent of individual panes, even across the high bridges.
+      float streak=abs(.53*ray.x+.78*ray.y+.26*ray.z+.014*floorY+.14);
+      float opal=exp(-streak*5.);
+      paneColor+=vec3(.28,.275,.24)*opal*lightSide;
+      paneColor+=vec3(.029,.048,.062)*smoothstep(.32,.82,height)*cloud;
+      paneColor+=honey*(.063*inset+.28*curtain)*lamps*step(.76,strip)*detail;
+      float spandrel=reveal(abs(fract(vPane.y*.25)-.5),.055,aa.y*.25);
+      paneColor=mix(paneColor,vec3(.57,.65,.68)*(.48+.33*lightSide),spandrel*.53);
+      paneColor*=1.-.22*reveal(abs(fract(vPane.y*.25)-.43),.014,aa.y*.25);
+      `}
+      paneColor+=vec3(.13,.155,.19)*edge;
+      paneColor*=.78+.22*smoothstep(.0,4.,floorY);
+      // The original lighting contributes occlusion from surrounding towers and bridges.
+      outgoingLight=outgoingLight*.135+paneColor*.64;
+      #include <opaque_fragment>`);
   };
   return mat;
 }

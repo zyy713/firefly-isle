@@ -17,7 +17,7 @@ import {cellarGrassClearance,cellarTreeAllowed} from '../lib/cellar-clearing';
 import {createForestNavigation,type WalkCollider} from './forest-navigation';
 import {createFineForestGround,createForestDetails} from './forest-details';
 import { createNightWater } from './night-water';
-import { createForestPortals } from './forest-portals';
+import { BUBBLE_RADIUS, createForestPortals } from './forest-portals';
 import { createNightSky } from './night-sky';
 import { createBasementEntrance } from './island-secrets';
 import { createIslandTelescope } from './island-telescope';
@@ -411,7 +411,7 @@ export default function ForestScene(props: Props) {
     const goalMarker=new THREE.Mesh(new THREE.RingGeometry(.28,.32,32),new THREE.MeshBasicMaterial({color:'#d3d7a7',transparent:true,opacity:.5,side:THREE.DoubleSide}));goalMarker.rotation.x=-Math.PI/2;goalMarker.visible=false;scene.add(goalMarker);
     const keys=new Set<string>();const raycaster=new THREE.Raycaster();let goal:THREE.Vector3|null=null,fastTravel=false,near:number|null=null,disposed=false,raf=0,lastEmit=0;
     const clamp=(v:THREE.Vector3)=>{v.x=THREE.MathUtils.clamp(v.x,NIGHT_WORLD.walk.minX,NIGHT_WORLD.walk.maxX);v.z=THREE.MathUtils.clamp(v.z,NIGHT_WORLD.walk.minZ,NIGHT_WORLD.walk.maxZ);return v;};
-    const colliders:WalkCollider[]=[...BUILDINGS.map(b=>b.id===1||b.id===3?{kind:'circle' as const,x:b.x,z:b.z,radius:b.id===1?1.93:3.2,name:b.title}:{kind:'rect' as const,x:b.x,z:b.z,halfX:b.id===0?3.35:b.id===4?1.85:3.0,halfZ:b.id===0?2.8:b.id===4?1.4:2.45,name:b.title}),...PORTALS.flatMap(p=>[-1,1].map(side=>{const a=p.x<0?.35:-.35;return {kind:'circle' as const,x:p.x+Math.cos(a)*1.5*side,z:p.z-Math.sin(a)*1.5*side,radius:.18,name:'portal post'}})),...treePlacements.map(t=>({kind:'circle' as const,x:t.x,z:t.z,radius:.3,name:'tree'})),{kind:'circle',x:8.2,z:15.7,radius:.93,name:'telescope'},{kind:'rect',x:NIGHT_WORLD.basement.x,z:NIGHT_WORLD.basement.z,halfX:1.3,halfZ:1.65,angle:-.28,name:'cellar'}];
+    const colliders:WalkCollider[]=[...BUILDINGS.map(b=>b.id===1||b.id===3?{kind:'circle' as const,x:b.x,z:b.z,radius:b.id===1?1.93:3.2,name:b.title}:{kind:'rect' as const,x:b.x,z:b.z,halfX:b.id===0?3.35:b.id===4?1.85:3.0,halfZ:b.id===0?2.8:b.id===4?1.4:2.45,name:b.title}),...PORTALS.map(p=>({kind:'circle' as const,x:p.x,z:p.z,radius:1.48,name:'story bubble'})),...treePlacements.map(t=>({kind:'circle' as const,x:t.x,z:t.z,radius:.3,name:'tree'})),{kind:'circle',x:8.2,z:15.7,radius:.93,name:'telescope'},{kind:'rect',x:NIGHT_WORLD.basement.x,z:NIGHT_WORLD.basement.z,halfX:1.3,halfZ:1.65,angle:-.28,name:'cellar'}];
     const navigation=createForestNavigation(colliders,NIGHT_WORLD.walk);let route:THREE.Vector3[]=[];
     const setGoal=(point:THREE.Vector3,fast:boolean)=>{route=navigation.findPath(player,point).map(p=>new THREE.Vector3(p.x,0,p.z));const end=route.at(-1);goal=route.shift()??null;fastTravel=fast&&!!goal;if(end){goalMarker.position.set(end.x,groundHeight(end.x,end.z)+.06,end.z);goalMarker.visible=true;}else goalMarker.visible=false;};
     let secretNear=false,telescopeNear=false,boatNear=false,nearSailingIsland:number|null=null;
@@ -531,7 +531,7 @@ export default function ForestScene(props: Props) {
         if(nextTelescope!==telescopeNear){telescopeNear=nextTelescope;current.onTelescopeNear?.(telescopeNear);}if(nextBoat!==boatNear){boatNear=nextBoat;current.onBoatNear?.(boatNear);}
         if(nextSecret!==secretNear){secretNear=nextSecret;current.onSecretNear?.(secretNear);}
         locator.position.y=2.3+(current.reducedMotion?0:Math.sin(t*1.7)*.07);
-        const motionTime=current.reducedMotion?0:t;stepVisitor(motionTime,dt,walking&&!current.boating&&!current.reducedMotion);forestDetails.update(motionTime);telescope.update(motionTime);islandBoat.update(motionTime,!!current.boating,player,visitor.rotation.y,current.boating&&walking?8.5:0);sailingIslands.update(motionTime,current.sailingLitIds??[]);wind.value=motionTime;nightWater.update(motionTime,islandBoat.group.userData.boatMesh,current.boating&&walking?1:0);forestPortals.update(motionTime);fireMat.uniforms.uTime.value=motionTime;
+        const motionTime=current.reducedMotion?0:t;stepVisitor(motionTime,dt,walking&&!current.boating&&!current.reducedMotion);forestDetails.update(motionTime);telescope.update(motionTime);islandBoat.update(motionTime,!!current.boating,player,visitor.rotation.y,current.boating&&walking?8.5:0);sailingIslands.update(motionTime,current.sailingLitIds??[]);wind.value=motionTime;nightWater.update(motionTime,islandBoat.group.userData.boatMesh,current.boating&&walking?1:0);forestPortals.update(motionTime,near);fireMat.uniforms.uTime.value=motionTime;
         for(let i=0;i<fireCount;i++){const j=i*3,phase=phases[i];firePositions[j]=fireBase[j]+Math.sin(motionTime*.22+phase)*.85;firePositions[j+1]=fireBase[j+1]+Math.sin(motionTime*.5+phase)*.3;firePositions[j+2]=fireBase[j+2]+Math.cos(motionTime*.2+phase)*.65;}fireGeo.attributes.position.needsUpdate=true;
         footring.scale.setScalar(1+(current.reducedMotion?0:Math.sin(t*2)*.07));
       }
@@ -542,7 +542,36 @@ export default function ForestScene(props: Props) {
       nightSky.update(current.reducedMotion?0:t,camera.position);
       camera.updateMatrixWorld();
       if(t-lastEmit>.1&&(!current.paused||!ready)){lastEmit=t;current.onPosition(player.x,player.z);
-        if(current.onLabels){const w=host.clientWidth,h=host.clientHeight;current.onLabels([...BUILDINGS,...PORTALS].map(b=>{const height=b.id===4?3.2:b.id>=4?5.5:b.id===1?8:b.id===0?6.8:4.5;const p=new THREE.Vector3(b.x,groundHeight(b.x,b.z)+height,b.z).project(camera);return{id:b.id,x:(p.x*.5+.5)*w,y:(-p.y*.5+.5)*h+(w<640&&!immersiveFollow?([2,-13,-12,8,6,-15,5,-3][b.id]??0):0),visible:p.z<1&&p.z>-1&&p.x>-1.2&&p.x<1.2&&p.y>-1.2&&p.y<1.2};}));}}
+        if(current.onLabels){
+          const w=host.clientWidth,h=host.clientHeight,compact=w<640&&!immersiveFollow;
+          const labels=[...BUILDINGS,...PORTALS].map(b=>{
+            const height=b.id===4?3.2:b.id>=5?5.5:b.id===1?8:b.id===0?6.8:4.5;
+            const p=new THREE.Vector3(b.x,groundHeight(b.x,b.z)+height,b.z).project(camera);
+            return {id:b.id,x:(p.x*.5+.5)*w,y:(-p.y*.5+.5)*h+(compact?([2,-13,-12,8,6,-15,5,-3][b.id]??0):0),
+              visible:p.z<1&&p.z>-1&&p.x>-1.2&&p.x<1.2&&p.y>-1.2&&p.y<1.2};
+          });
+          if(compact){
+            // In portrait the two western bubbles can line up. Move the
+            // nearer caption below its own bubble only while they overlap.
+            const bubbles=PORTALS.map(b=>{
+              const p=new THREE.Vector3(b.x,groundHeight(b.x,b.z)+2.15,b.z).applyMatrix4(camera.matrixWorldInverse);
+              const r=h*.5*camera.projectionMatrix.elements[5]*BUBBLE_RADIUS/Math.max(.1,-p.z);
+              p.applyMatrix4(camera.projectionMatrix);
+              return {id:b.id,x:(p.x*.5+.5)*w,y:(.5-p.y*.5)*h,r};
+            });
+            for(const b of bubbles){
+              const label=labels.find(l=>l.id===b.id)!;
+              if(!label.visible)continue;
+              const half=(b.id===5?34:22)+(near===b.id?12:0);
+              label.x=THREE.MathUtils.clamp(label.x,half+6,w-half-6);
+              const overlap=bubbles.some(other=>other.id!==b.id&&other.y<b.y&&
+                Math.abs(label.x-other.x)<half+other.r+4&&Math.abs(label.y-15-other.y)<other.r+18);
+              if(overlap&&b.y+b.r+46<h-76)label.y=b.y+b.r+41;
+            }
+          }
+          current.onLabels(labels);
+        }
+      }
       if(!current.paused||!ready)composer.render();if(!ready){ready=true;current.onReady();}
     };animate();
     return()=>{disposed=true;cancelAnimationFrame(raf);travel.current=null;cancelTravel.current=null;cameraAction.current=null;boatView.current=null;orbit.current=null;controls.dispose();observer.disconnect();window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);renderer.domElement.removeEventListener('pointerdown',pointerdown,true);renderer.domElement.removeEventListener('pointermove',pointermove,true);renderer.domElement.removeEventListener('pointerup',pointerup,true);renderer.domElement.removeEventListener('pointercancel',pointercancel,true);renderer.domElement.removeEventListener('wheel',wheel);

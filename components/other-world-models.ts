@@ -100,45 +100,34 @@ class Campus {
   dispose(){const geo=new Set<THREE.BufferGeometry>(),mats=new Set<THREE.Material>(),textures=new Set<THREE.Texture>();this.group.traverse(o=>{const m=o as THREE.Mesh;if(m instanceof THREE.InstancedMesh)m.dispose();if(m.geometry)geo.add(m.geometry);if(m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(p=>{mats.add(p);const map=(p as THREE.MeshStandardMaterial).map;if(map)textures.add(map);});});geo.forEach(g=>g.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}
 }
 
-// One repeating, scale-correct facade texture keeps the pale blue glass and
-// dense silver window grid consistent across the whole JD campus.
-function jdGlazing() {
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
-  const ctx=canvas.getContext('2d')!;
-  const gradient=ctx.createLinearGradient(0,0,128,128);
-  gradient.addColorStop(0,'#c4dbe5');gradient.addColorStop(.45,'#88aec5');gradient.addColorStop(1,'#b6cedc');
-  ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
-  for(let row=0;row<4;row++)for(let col=0;col<4;col++){
-    ctx.fillStyle=`rgba(237,248,250,${.035+((row*7+col*11)%5)*.027})`;
-    ctx.fillRect(col*32+1,row*32+1,30,28);
-  }
-  for(let i=0;i<4;i++){
-    ctx.fillStyle='rgba(48,87,111,.36)';ctx.fillRect(0,i*32+28,128,2);
-    ctx.fillStyle='rgba(238,245,244,.8)';ctx.fillRect(0,i*32+30,128,2);
-    ctx.fillStyle='rgba(224,239,241,.65)';ctx.fillRect(i*32,0,1,128);
-    ctx.fillStyle='rgba(239,247,246,.28)';ctx.fillRect(i*32+16,0,1,128);
-  }
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-  map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;
-  return officeGlass(new THREE.MeshStandardMaterial({color:'#a4cde6',map,roughness:.195,metalness:.39,envMapIntensity:1.45}),false);
-}
 function jdVolume(c:Campus,g:THREE.Group,x:number,z:number,w:number,d:number,h:number,y:number,glass:THREE.Material,ry=0){
   const geo=new THREE.BoxGeometry(w,h,d),uv=geo.getAttribute('uv');
-  // A tile contains four windows and four floors; side faces use their own width.
+  const floors=Math.max(2,Math.round(h/1.55)),storey=h/floors;
   for(let i=0;i<uv.count;i++){
-    const face=Math.floor(i/4),horizontal=face<2?d:w,vertical=face===2||face===3?d:h;
-    uv.setXY(i,uv.getX(i)*horizontal/4.8,uv.getY(i)*vertical/4.4);
+    const face=Math.floor(i/4),horizontal=face<2?d:w;
+    uv.setXY(i,uv.getX(i)*Math.round(horizontal/1.34),uv.getY(i)*floors);
   }
   const mesh=new THREE.Mesh(geo,glass);mesh.position.set(x,y+h/2,z);mesh.rotation.y=ry;mesh.castShadow=mesh.receiveShadow=true;g.add(mesh);
   const cap=c.box(w+.22,.22,d+.22,x,y+h+.1,z,c.cream);cap.rotation.y=ry;g.add(cap);
-  // Every sixth floor becomes a broad white ribbon, as in the reference.
-  for(let floor=0;floor<=h;floor+=5.5)c.bar('jd-white-ribbons',w+.18,.16,d+.18,x,y+floor+.1,z,c.cream,ry);
+  // Narrow shadow gaps separate the silver bands from the glass.
+  for(let floor=2;floor<floors;floor+=4){
+    const at=y+storey*floor;
+    c.bar('jd-metal-sill',w+.24,.135,d+.24,x,at+.21,z,c.pale,ry,false);
+    c.bar('jd-smoke-gap',w+.115,.175,d+.115,x,at-.27,z,c.darkGlass,ry,false);
+  }
+  if(y>.5)c.bar('jd-bridge-soffit',w+.03,.13,d+.03,x,y-.018,z,c.darkGlass,ry,false);
   if(y<1){
     c.collision(x,z,w,d);
-    // Narrow fins cast real shadows over the glazing without changing the
-    // straight, square massing or the wide connecting wings.
-    for(let p=-w/2+.4;p<w/2;p+=2.35)for(const side of [-1,1])c.bar('jd-silver-window-fins',.045,h,.12,x+p,y+h/2,z+side*(d/2+.055),c.pale,ry,false);
-    for(let p=-d/2+.4;p<d/2;p+=2.35)for(const side of [-1,1])c.bar('jd-side-window-fins',.12,h,.045,x+side*(w/2+.055),y+h/2,z+p,c.pale,ry,false);
+    // Brushed alloy louvers along the podium, interrupted by the entrance.
+    for(let j=0;j<4;j++){
+      const level=.54+j*.51;
+      const length=w*.35;
+      for(const side of [-1,1]){
+        c.bar('plinth-louvers',length,.32,.17,x+side*(w-length)*.5,level,z+d*.5+.04,c.pale,ry,false);
+        c.bar('plinth-louvers',.17,.32,d+.15,x+side*(w*.5+.035),level,z,c.pale,ry,false);
+      }
+      c.bar('plinth-louvers',w,.32,.17,x,level,z-d*.5-.04,c.pale,ry,false);
+    }
     // Projecting canopy, slim bronze spandrel and glazed revolving-door bay.
     if(w>=18){
       c.bar('jd-entry-canopy',w*.36,.14,1.35,x,2.82,z+d/2+.64,c.pale);
@@ -227,7 +216,10 @@ function jdLinkRows(c:Campus,parent:THREE.Group,first:ReturnType<typeof jdRow>,s
 
 export function createJDWorld(): WorldModel {
   const c=new Campus();c.group.name='JD headquarters — square office rows on three separate street plots';
-  const glass=jdGlazing();
+  const glass=officeGlass('city');
+  c.darkGlass.color.set('#516580');
+  c.pale.color.set('#ced7e1');
+  c.cream.color.set('#f5f1e9');
   // The shared world setting supplies one continuous ground plane.
   c.paving.polygonOffset=true;c.paving.polygonOffsetFactor=-1;c.paving.polygonOffsetUnits=-2;
   const roadMarking=c.white.clone();roadMarking.polygonOffset=true;roadMarking.polygonOffsetFactor=-1;roadMarking.polygonOffsetUnits=-2;
@@ -264,32 +256,32 @@ export function createJDWorld(): WorldModel {
   front.buildings.forEach((b,i)=>{
     const roofY=b.h+.27;
     if(i===0){
-      const panel=c.box(18,.10,18,b.x,roofY,b.z,glass,false);b.group.add(panel);
+      const panel=c.box(18,.10,18,b.x,roofY,b.z,standard("#88afc8",.32,.32),false);b.group.add(panel);
       for(let line=0;line<5;line++){
         c.bar('jd-roof-grid',.11,.10,18,b.x-9+line*4.5,roofY+.1,b.z,c.white);
         c.bar('jd-roof-grid',18,.10,.11,b.x,roofY+.1,b.z-9+line*4.5,c.white);
       }
-      c.text('京东','#dc3d3b',4.5,1.6,b.x,22.0,b.z+10.12);
+      c.text('京东','#f2342d',7.6,2.08,b.x,22.62,b.z+10.23);
     }else if(i===1){
       for(const dx of [-4.5,4.5])b.group.add(c.box(4.8,.5,3.4,b.x+dx,roofY+.25,b.z-4,c.pale,false));
       b.group.add(c.box(7.8,.18,6.4,b.x,roofY+.1,b.z+2,c.white,false));
     }else jdHelipad(c,b.group,b.x,b.z,roofY,3.6);
   });
-  c.text('京东','#dc3d3b',4.8,1.6,30,27.8,2.65);
+  c.text('京东','#f2342d',7.4,2.02,30,27.45,2.75);
   // Campus 2 has the top-connected pair in front and the bottom-connected
   // pair behind it, following the corrected order in the user reference.
   const upper=jdRow(c,campus2,'front row',2,0,-62,50,28,20,28,'top',glass);
   const lower=jdRow(c,campus2,'rear row',2,0,-103,50,28,23,25,'bottom',glass);
   jdLinkRows(c,campus2,upper,lower,glass);
   jdHelipad(c,lower.buildings[0].group,lower.buildings[0].x,-103,25.28,3.0);
-  c.text('京东','#dc3d3b',4.2,1.45,25,23.0,-91.38);
+  c.text('京东','#f2342d',7.3,1.95,25,23.72,-91.26);
 
   const detached=new THREE.Group();detached.name='JD campus 4 single building';detached.userData.kind='jd-building';detached.userData.campusNumber=4;detached.userData.footprint={x:44,z:-145,w:20.5,d:19};campus4.add(detached);
   jdVolume(c,detached,44,-145,20.5,19,12.7,0,glass);
   detached.add(c.box(19.3,.18,17.8,44,12.99,-145,c.white,false));
   detached.add(c.box(7.8,.4,4.2,44,13.25,-146.5,c.pale,false));
   for(const dx of [-4.5,4.5])detached.add(c.box(2.4,.5,2.4,44+dx,13.3,-149.2,c.cream,false));
-  c.text('京东','#dc3d3b',3.1,1.2,44,11.0,-135.38);
+  c.text('京东','#f2342d',5.9,1.62,44,11.5,-135.25);
 
   // Three framed prints live in the forecourt of campus 4. Their image planes
   // keep each source aspect ratio; texture loading belongs to the client scene.
@@ -379,28 +371,55 @@ function towerProfile(w:number,d:number,angle:number,t:number,organic:number){
   const taper=1-.045*t+.022*Math.sin(t*Math.PI);
   return [roundedX*shape*taper+Math.sin(angle*2+t*3.0)*.10*t,roundedZ*shape*taper] as [number,number];
 }
-function towerGlazing(){
-  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=64;const ctx=canvas.getContext('2d')!;
-  const gradient=ctx.createLinearGradient(0,0,128,0);gradient.addColorStop(0,'#9fb9bc');gradient.addColorStop(.22,'#deebdf');gradient.addColorStop(.45,'#779aa8');gradient.addColorStop(.7,'#c1d2d0');gradient.addColorStop(1,'#9fb9bc');ctx.fillStyle=gradient;ctx.fillRect(0,0,128,64);ctx.fillStyle='rgba(52,91,111,.24)';ctx.fillRect(0,60,128,3);ctx.fillStyle='rgba(241,247,235,.30)';ctx.fillRect(0,63,128,1);
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;return map;
-}
-function roundedTower(c:Campus,label:string,x:number,z:number,w:number,d:number,h:number,organic:number,glassMap:THREE.Texture){
+function roundedTower(c:Campus,label:string,x:number,z:number,w:number,d:number,h:number,organic:number,glazing:THREE.MeshStandardMaterial){
   const g=new THREE.Group();g.name=`Tencent tower ${label}`;g.userData.kind='tower';g.userData.roof=organic?'organic green':'pale rounded';g.position.set(x,0,z);c.group.add(g);
-  const segments=72,levels=18,pos:number[]=[],uv:number[]=[],idx:number[]=[];
-  for(let j=0;j<=levels;j++)for(let i=0;i<=segments;i++){const a=i/segments*Math.PI*2,p=towerProfile(w,d,a,j/levels,organic);pos.push(p[0],.12+j/levels*h,p[1]);uv.push(i/segments,j/levels*h/1.45);}
+  const count=52,segments=count*2,levels=18,storeys=Math.round(h/1.58);
+  const pos:number[]=[],uv:number[]=[],idx:number[]=[];
+  // Space the glazing by distance along the rounded facade so corners do not
+  // stretch a single window into a wide stripe.
+  const distance=[0],samples=360;
+  let prev=towerProfile(w,d,0,.43,organic);
+  for(let i=1;i<=samples;i++){
+    const p=towerProfile(w,d,i/samples*Math.PI*2,.43,organic);
+    distance.push(distance[i-1]+Math.hypot(p[0]-prev[0],p[1]-prev[1]));prev=p;
+  }
+  const angles=[0];let k=1;
+  for(let i=1;i<=segments;i++){
+    const s=i/segments*distance[samples];
+    while(k<samples&&distance[k]<s)k++;
+    angles.push((k-1+(s-distance[k-1])/(distance[k]-distance[k-1]))/samples*Math.PI*2);
+  }
+  for(let j=0;j<=levels;j++)for(let i=0;i<=segments;i++){
+    const p=towerProfile(w,d,angles[i],j/levels,organic);
+    pos.push(p[0],.12+j/levels*h,p[1]);uv.push(i/2,j/levels*storeys);
+  }
   for(let j=0;j<levels;j++)for(let i=0;i<segments;i++){const a=j*(segments+1)+i,b=a+1,up=a+segments+1;idx.push(a,up,b,b,up,up+1);}
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(idx);geometry.computeVertexNormals();
-  const glazing=new THREE.MeshPhysicalMaterial({color:'#618ba2',map:glassMap,metalness:.41,roughness:.16,clearcoat:1,clearcoatRoughness:.055,envMapIntensity:1.15,ior:1.46,reflectivity:.75});glazing.name='Reflective layered blue architectural glass';officeGlass(glazing,true);modelMesh(g,geometry,glazing);
-  // One ribbon mesh per tower gives a dense rhythm of gently undulating silver
-  // fins without hundreds of separate draw calls.
-  const fins:number[]=[],finIndices:number[]=[];const count=44,finLevels=20;
-  for(let i=0;i<count;i++){
-    const a=i/count*Math.PI*2,base=fins.length/3;
-    for(let j=0;j<=finLevels;j++)for(const side of [-1,1]){const p=towerProfile(w+.07,d+.07,a+side*.005,j/finLevels,organic);fins.push(p[0],.12+j/finLevels*h,p[1]);}
-    for(let j=0;j<finLevels;j++){const p=base+j*2;finIndices.push(p,p+2,p+1,p+1,p+2,p+3);}
+  const n=geometry.getAttribute('normal');
+  for(let j=0;j<=levels;j++){
+    const a=j*(segments+1),b=a+segments;
+    const normal=V(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();
+    n.setXYZ(a,normal.x,normal.y,normal.z);n.setXYZ(b,normal.x,normal.y,normal.z);
+  }
+  modelMesh(g,geometry,glazing);
+  // Raised silver spines arc away from the glass at street level. Secondary
+  // mullions are filtered within the material to stay soft from a distance.
+  const fins:number[]=[],finIndices:number[]=[];
+  for(let i=0;i<count;i+=4){
+    const a=angles[i*2],base=fins.length/3;
+    for(let j=0;j<=levels;j++){
+      const t=j/levels;
+      const p=towerProfile(w+.13,d+.13,a,t,organic);
+      const near=towerProfile(w,d,a-.012,t,organic),far=towerProfile(w,d,a+.012,t,organic);
+      const dir=V(far[0]-near[0],0,far[1]-near[1]).normalize();
+      const sweep=.08+.23*(1.-Math.min(1.,t*4))**2;
+      for(const [side,out] of [[-.045,0],[-.034,sweep],[.034,sweep],[.045,0]])
+        fins.push(p[0]+dir.x*side+dir.z*out,.12+t*h,p[1]+dir.z*side-dir.x*out);
+      if(j<levels)for(let col=0;col<3;col++){const m=base+j*4+col;finIndices.push(m,m+4,m+1,m+1,m+4,m+5);}
+    }
   }
   const finGeometry=new THREE.BufferGeometry();finGeometry.setAttribute('position',new THREE.Float32BufferAttribute(fins,3));finGeometry.setIndex(finIndices);finGeometry.computeVertexNormals();
-  modelMesh(g,finGeometry,new THREE.MeshStandardMaterial({color:'#d4dfdb',roughness:.55,metalness:.17,side:THREE.DoubleSide}));
+  modelMesh(g,finGeometry,new THREE.MeshStandardMaterial({color:'#d6e4ec',roughness:.45,metalness:.21,side:THREE.DoubleSide}),0,0,0,false);
   const roof=Array.from({length:segments},(_,i)=>towerProfile(w+.35,d+.35,i/segments*Math.PI*2,1,organic));
   planSolid(g,roof,.28,c.cream,h+.10);
   const garden=Array.from({length:segments},(_,i)=>{const p=towerProfile(w+.35,d+.35,i/segments*Math.PI*2,1,organic);return[p[0]*.86,p[1]*.86] as [number,number];});
@@ -472,13 +491,32 @@ function centralPavilion(c:Campus,kind:'front'|'middle'|'rear',x:number,z:number
     c.bar('pavilion-mullions',.055,wallTop-.13,.095,x+Math.sin(a)*r,wallTop*.5+.05,z+Math.cos(a)*r,c.pale,a,false);
     if(kind==='front'&&i%2===0)c.bar('sunroof-spokes',.053,.038,2.94,x+Math.sin(a)*7.85,2.754,z+Math.cos(a)*7.85,c.pale,a,false);
   }
-  for(const level of [.15,wallTop-.14])annulus(g,x,z,r-.04,r+.102,.085,level,c.wood);
+  const silver=standard('#d2e0eb',.43,.19),soffit=standard('#405672',.38,.22);
+  const lighting=new THREE.MeshStandardMaterial({color:'#ffdfac',emissive:'#ffb970',emissiveIntensity:.48});
+  for(const level of [.16,wallTop*.56,wallTop-.17]){
+    annulus(g,x,z,r-.04,r+.24,.12,level-.07,soffit);
+    annulus(g,x,z,r+.04,r+.29,.11,level+.05,silver);
+    annulus(g,x,z,r+.1,r+.225,.045,level-.116,lighting);
+  }
   if(kind==='front'){
     disk(g,x,z,r,2.35,.10,c.glass);
     for(const y of [.12,1.15,2.42])horizontalRing(g,x,z,r-.14,r+.14,y,c.cream);
     disk(g,x,z,r+.25,.25,2.46,c.white);disk(g,x,z,r*.87,.24,2.77,c.cream);disk(g,x,z,r*.70,.22,3.10,c.white);
-    horizontalRing(g,x,z,r*.64,r*.67,3.35,c.pale);
-    const dome=new THREE.SphereGeometry(r*.59,64,20,0,Math.PI*2,0,Math.PI/2);const cap=modelMesh(g,dome,c.white,x,3.38,z);cap.scale.y=.16;
+    // A fluted silver-blue roof and a lantern of folded opal glass.
+    horizontalRing(g,x,z,r*.42,r*.70,3.34,soffit);
+    horizontalRing(g,x,z,r*.412,r*.438,3.36,silver);
+    const ribs:number[]=[],faces:number[]=[];
+    for(let i=0;i<=96;i++){
+      const a=i*Math.PI/48;
+      for(const [rad,alt] of [[.43,3.38],[.22,i%2?3.83:4.13],[.036,4.24]]){
+        ribs.push(Math.cos(a)*rad*r,alt,Math.sin(a)*rad*r);
+      }
+      if(i<96)for(let j=0;j<2;j++){const k=i*3+j;faces.push(k,k+3,k+1,k+1,k+3,k+4);}
+      c.bar('halo-fins',.047,.03,r*.246,x+Math.sin(a)*r*.564,3.363,z+Math.cos(a)*r*.564,silver,a,false);
+    }
+    const petals=new THREE.BufferGeometry();petals.setAttribute('position',new THREE.Float32BufferAttribute(ribs,3));petals.setIndex(faces);petals.computeVertexNormals();
+    modelMesh(g,petals,new THREE.MeshStandardMaterial({color:'#f5ecdf',emissive:'#ffc798',emissiveIntensity:.13,side:THREE.DoubleSide,flatShading:true}),x,0,z);
+    disk(g,x,z,r*.038,.095,4.205,silver);
     c.collision(x,z,(r+.35)*2,(r+.35)*2);
   }else if(kind==='middle'){
     annulus(g,x,z,7.85,r,3.35,.1,c.glass);
@@ -510,7 +548,10 @@ export function createTencentWorld(): WorldModel {
   const land=planSolid(c.group,penguinCoast,1.0,c.lawn,-1.0,.03);land.name='Compact waterfront garden plinth';
   // The photograph's seven-building horseshoe opens towards the three low
   // circular forms. No masterplan districts, stadium or Helix towers are added.
-  const glassMap=towerGlazing();
+  const towerGlass=officeGlass('bay');
+  c.glass.color.set('#698ba6');c.glass.roughness=.35;
+  c.pale.color.set('#cadce5');
+  c.cream.color.set('#f3f3f2');
   const towers=[
     {name:'01 left front',x:-23,z:17,w:10,d:12,h:21,roof:1},
     {name:'02 left middle',x:-24,z:-4,w:9,d:12,h:27,roof:1},
@@ -520,7 +561,7 @@ export function createTencentWorld(): WorldModel {
     {name:'06 right middle',x:29,z:2,w:12,d:13,h:27,roof:0},
     {name:'07 right front',x:18,z:23,w:10,d:12,h:22,roof:0},
   ];
-  for(const t of towers)roundedTower(c,t.name,t.x,t.z,t.w,t.d,t.h,t.roof,glassMap);
+  for(const t of towers)roundedTower(c,t.name,t.x,t.z,t.w,t.d,t.h,t.roof,towerGlass);
   centralPavilion(c,'front',0,30,9.6);
   centralPavilion(c,'middle',-5,7,9.4);
   centralPavilion(c,'rear',4,-14,9.2);
