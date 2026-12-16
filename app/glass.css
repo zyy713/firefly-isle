@@ -69,3 +69,26 @@ img {-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
  .island-app .building-label,.island-app .building-label:hover,.island-app .building-label.is-near{padding:8px 9px;min-height:29px}
  .island-app .building-label-text b{font-size:10.5px}
 }
+
+/* Keep the three inscriptions clear at the campus overview scale. */
+.world-school .world-header .world-back,
+.world-school .world-header .world-audio {
+  background:rgba(255,249,232,.70);
+  color:#294940;
+}
+.world-school .world-header .world-breadcrumb,
+.world-school .world-title > button:not(.world-photo-entry) { color:#354d45 }
+@media (max-width:1180px), (max-height:850px) {
+  .world-school .world-landmark-label {padding:7px 10px;gap:4px;font-size:10.5px}
+}
+@media (max-width:890px), (max-height:675px) {
+  .world-school .world-landmark-label {
+    width:32px;height:32px;justify-content:center;padding:0;gap:0;
+    background:rgba(253,248,233,.9)
+  }
+  .world-school .world-landmark-label span,
+  .world-school .world-landmark-label svg:last-child {display:none}
+  .world-school .world-landmark-label svg:first-child {width:17px;height:17px}
+  .world-school .world-landmark-label:first-child {margin-top:20px}
+  .world-school .world-landmark-label:first-child:after {display:none}
+}

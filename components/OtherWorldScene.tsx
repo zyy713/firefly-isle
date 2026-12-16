@@ -113,7 +113,7 @@ export default function OtherWorldScene(props: Props) {
       }
     }
     const accent = props.worldId === 'jd' ? '#ec775f' : '#54abc6';
-    const camera = new THREE.PerspectiveCamera(44, 1, isJD?.45:.12, isJD?1200:6000);
+    const camera = new THREE.PerspectiveCamera(44, 1, (isJD||props.worldId==='school')?.45:.12, isJD?1200:6000);
     const baseTarget = model.camera.target.clone();
     const baseOffset = model.camera.position.clone().sub(baseTarget);
     const fog = new THREE.Fog(props.worldId==='school'?'#eddab8':'#dbeaf0', baseOffset.length() * 0.95, baseOffset.length() * 4.2);
