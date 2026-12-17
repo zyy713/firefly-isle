@@ -10,6 +10,6 @@ export const WORLD_LANDMARKS:readonly WorldLandmark[]=[
  {id:'school-graduation',world:'school',title:'巧造 · 毕业设计',x:17.25,y:2.58,z:14.85,stone:'#a68beb'},
  {id:'jd-work',world:'jd',title:'我的京东经历',x:29,y:26,z:32},
  {id:'jd-campus4',world:'jd',title:'4号园区 · 经历与相册',x:44,y:15,z:-141,photos:true},
- {id:'tencent-work',world:'tencent',title:'我的腾讯经历',x:-5,y:7.7,z:7},
+ {id:'tencent-work',world:'tencent',title:'我的腾讯经历',x:-6,y:12.75,z:7},
 ];
 export type WorldLandmarkLabel={id:string;x:number;y:number;visible:boolean};

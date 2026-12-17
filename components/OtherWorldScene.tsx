@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { CameraCommand } from './ForestScene';
 import { createJDWorld, createTencentWorld, type WorldModel } from './other-world-models';
+import {paintDaylight} from './daylight-craft';
+import {addIslandLife} from './island-life';
 import {createWorldSetting} from './world-setting';
 import {createSchoolWorld} from './school-world';
 import {WORLD_LANDMARKS,type WorldLandmarkLabel} from '../lib/world-landmarks';
@@ -80,7 +82,10 @@ export default function OtherWorldScene(props: Props) {
       renderer.dispose(); canvas.remove(); setFailed(true); live.current.onReady(); return;
     }
     scene.add(model.group);
-    const setting=createWorldSetting(props.worldId);scene.add(setting.group);scene.environment=setting.environment;scene.environmentIntensity=.30;
+    const setting=createWorldSetting(props.worldId);scene.add(setting.group);scene.environment=setting.environment;scene.environmentIntensity=.21;
+    paintDaylight(model.group,props.worldId);
+    paintDaylight(setting.group,props.worldId);
+    const updateLife=addIslandLife(setting.group,props.worldId);
     const stoneTargets:THREE.Object3D[]=[];
     if(props.worldId==='school')model.group.traverse(object=>{if(typeof object.userData.landmarkId==='string')stoneTargets.push(object);});
     const photoTargets=model.photoGallery?.exhibits.map(entry=>entry.group)??[];
@@ -93,12 +98,12 @@ export default function OtherWorldScene(props: Props) {
       }
     }
     const accent = props.worldId === 'jd' ? '#ec775f' : '#54abc6';
-    const camera = new THREE.PerspectiveCamera(44, 1, (isJD||props.worldId==='school')?.45:.12, isJD?1200:6000);
+    const camera = new THREE.PerspectiveCamera(isJD?32:props.worldId==='school'?38:34, 1, (isJD||props.worldId==='school')?.45:.12, isJD?1200:6000);
     const baseTarget = model.camera.target.clone();
     const baseOffset = model.camera.position.clone().sub(baseTarget);
     const campus=props.worldId==='school';
-    const mistStart=campus?.95:.73,mistEnd=campus?4.2:isJD?2.64:4.94;
-    const fog = new THREE.Fog(campus?'#eddab8':isJD?'#e0e9f1':'#c2d8e7', baseOffset.length()*mistStart,baseOffset.length()*mistEnd);
+    const mistStart=campus?.82:.84,mistEnd=campus?2.62:isJD?1.68:2.48;
+    const fog = new THREE.Fog(campus?'#f9e8d3':isJD?'#f8e6da':'#d7edf3', baseOffset.length()*mistStart,baseOffset.length()*mistEnd);
     scene.fog = fog;
     camera.position.copy(model.camera.position); camera.lookAt(baseTarget);
     const controls = new OrbitControls(camera, canvas); controlsRef.current = controls;
@@ -123,7 +128,7 @@ export default function OtherWorldScene(props: Props) {
     const skyTime={value:0};
     const sky = new THREE.Mesh(new THREE.SphereGeometry(2500, 32, 20), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, toneMapped: false,fog:false,
-      uniforms: { uSun:{value:sun.position.clone().sub(model.focus).normalize()},uTime:skyTime,top: { value: new THREE.Color(props.worldId==='school'?'#837fa2':'#377abe') }, horizon: { value: new THREE.Color(props.worldId==='school'?'#ffcb90':'#d6ecff') } },
+      uniforms: { uSun:{value:sun.position.clone().sub(model.focus).normalize()},uTime:skyTime,top: { value: new THREE.Color(props.worldId==='school'?'#95babc':isJD?'#acbacd':'#84bbd3') }, horizon: { value: new THREE.Color(props.worldId==='school'?'#ffe5c7':isJD?'#ffe7d6':'#d4eaf0') } },
       vertexShader: 'varying vec3 vDirection;void main(){vDirection=position;vec4 clip=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=clip.xyww;}',
       fragmentShader: `varying vec3 vDirection;uniform vec3 top;uniform vec3 uSun;uniform vec3 horizon;uniform float uTime;
         float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -297,7 +302,7 @@ export default function OtherWorldScene(props: Props) {
       if(allowed(gallery.arrival.x,gallery.arrival.z))player.set(gallery.arrival.x,.14,gallery.arrival.z);
       traveler.position.copy(player);previousPlayer.copy(player);if(isJD)renderer.shadowMap.needsUpdate=true;
       const offset=gallery.camera.position.clone().sub(gallery.camera.target);
-      controls.target.copy(gallery.camera.target);camera.position.copy(controls.target).addScaledVector(offset,Math.max(1,1.25/camera.aspect));
+      controls.target.copy(gallery.camera.target);camera.position.copy(controls.target).addScaledVector(offset,1.41*Math.max(1,1.25/camera.aspect));
       controls.update();camera.updateMatrixWorld();canvas.focus();
     };
     const resize = () => {
@@ -371,7 +376,7 @@ export default function OtherWorldScene(props: Props) {
           if(walking||wasWalking)renderer.shadowMap.needsUpdate=true;wasWalking=walking;
         }
         if (!current.reducedMotion) motionTime += delta;
-        model.update(motionTime);setting.update(motionTime);
+        model.update(motionTime);updateLife(motionTime);
         skyTime.value=motionTime;
         portal.rotation.y = Math.atan2(camera.position.x - portalPosition.x, camera.position.z - portalPosition.z);
         const close = Math.hypot(player.x - portalPosition.x, player.z - portalPosition.z) < 3;
@@ -383,7 +388,7 @@ export default function OtherWorldScene(props: Props) {
       }
       sky.position.copy(camera.position); camera.updateMatrixWorld();
       if (time - lastEmit > 0.1) { lastEmit = time; current.onPosition?.(player.x, player.z); }
-      if(!current.paused||!notified||renderRequested){for(const entry of landmarks){const p=projected.copy(entry.point).project(camera),label=entry.label;label.x=(p.x*.5+.5)*host.clientWidth;label.y=(-.5*p.y+.5)*host.clientHeight;label.visible=p.z>-1&&p.z<1&&Math.abs(p.x)<1.1&&Math.abs(p.y)<1.1;}current.onLandmarks?.(labelFrames);}
+      if(!current.paused||!notified||renderRequested){for(const entry of landmarks){const p=projected.copy(entry.point).project(camera),label=entry.label;label.x=(p.x*.5+.5)*host.clientWidth;label.y=(-.5*p.y+.5)*host.clientHeight-(label.id==='tencent-work'&&camera.aspect<.85?12:0);label.visible=p.z>-1&&p.z<1&&Math.abs(p.x)<1.1&&Math.abs(p.y)<1.1;}current.onLandmarks?.(labelFrames);}
       if(!current.paused||!notified||renderRequested){renderer.render(scene, camera);renderRequested=false;}
       if (!notified) { notified = true; current.onReady(); }
     };

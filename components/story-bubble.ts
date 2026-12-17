@@ -1,15 +1,65 @@
 import * as THREE from 'three';
 
-// A true sphere with a view-dependent meniscus. We sample a single local render
-// of the destination rather than running three extra worlds on the main island.
+// The surface, the normal used by the reflections and the raycast all follow
+// the same waves. Cache the spatial terms so each wave only needs one sin/cos
+// pair per frame. No extra scenes, render targets or per-frame allocations.
+function droplet(radius:number) {
+  const geometry=new THREE.SphereGeometry(radius,72,48);
+  const positions=geometry.getAttribute('position') as THREE.BufferAttribute;
+  const normals=geometry.getAttribute('normal') as THREE.BufferAttribute;
+  positions.setUsage(THREE.DynamicDrawUsage);
+  normals.setUsage(THREE.DynamicDrawUsage);
+  const rest=normals.array.slice();
+  const waves=[
+    [3.49, 1.16, 1.74, .053, .94, .47],
+    [-2.16,3.91,  .59, .041,-.77, 1.63],
+    [1.74,-2.28, 3.95, .031, .63,-.78],
+    [4.16, 3.51,-2.41, .019,-1.22, 2.18],
+    [-4.8, 2.68, 3.64, .013,1.37,.82],
+  ].map(([x,y,z,amplitude,speed,phase])=>{
+    const terms=new Float32Array(positions.count*2);
+    for(let i=0;i<positions.count;i++){
+      const a=x*rest[3*i]+y*rest[3*i+1]+z*rest[3*i+2]+phase;
+      terms[2*i]=amplitude*Math.sin(a);
+      terms[2*i+1]=amplitude*Math.cos(a);
+    }
+    return {x,y,z,terms,speed,s:0,c:1};
+  });
+  geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1.16*radius);
+  let previous=NaN;
+  function deform(t:number){
+    if(previous===t)return;
+    previous=t;
+    for(const wave of waves){
+      wave.s=Math.sin(t*wave.speed);wave.c=Math.cos(t*wave.speed);
+    }
+    for(let i=0;i<positions.count;i++){
+      const x=rest[3*i],y=rest[3*i+1],z=rest[3*i+2];
+      let scale=1,gx=0,gy=0,gz=0;
+      for(let j=0;j<waves.length;j++){
+        const w=waves[j],a=w.terms[2*i],b=w.terms[2*i+1];
+        scale+=a*w.c+b*w.s;
+        const derivative=b*w.c-a*w.s;
+        gx+=derivative*w.x;gy+=derivative*w.y;gz+=derivative*w.z;
+      }
+      const dist=radius*scale;
+      positions.setXYZ(i,dist*x,dist*y,dist*z);
+      // Subtract the surface gradient from the undeformed radial normal.
+      const k=scale+x*gx+y*gy+z*gz;
+      normals.setXYZ(i,k*x-gx,k*y-gy,k*z-gz);
+    }
+    positions.needsUpdate=normals.needsUpdate=true;
+  }
+  return {geometry,deform};
+}
+
 export function storyBubble(url:string,accent:string,radius:number,height:number,phase:number,day=false){
   const group=new THREE.Group();
-  const sky=new THREE.Color(accent);
   const map=new THREE.TextureLoader().load(url);
   map.colorSpace=THREE.SRGBColorSpace;
   const time={value:phase},intensity={value:1};
   const skin=new THREE.ShaderMaterial({
-    uniforms:{uMap:{value:map},uTint:{value:sky},uTime:time,uPower:intensity,uDay:{value:day?1:0}},
+    uniforms:{uMap:{value:map},uRadius:{value:radius},uTime:time,uPower:intensity,uDay:{value:day?1:0}},
     transparent:true,depthWrite:false,
     vertexShader:`
       varying vec3 vEye,vNormalView,vCentre;
@@ -27,10 +77,9 @@ export function storyBubble(url:string,accent:string,radius:number,height:number
       varying vec3 vEye,vNormalView,vCentre;
       varying vec2 vTurn;
       uniform sampler2D uMap;
-      uniform vec3 uTint;
-      uniform float uTime,uPower,uDay;
-      float arc(float d,float width){
-        float z=d/max(width,fwidth(d)*.7);
+      uniform float uTime,uPower,uDay,uRadius;
+      float streak(float d,float width){
+        float z=d/max(width,fwidth(d)*.75);
         return exp(-z*z);
       }
       void main(){
@@ -38,87 +87,60 @@ export function storyBubble(url:string,accent:string,radius:number,height:number
         vec3 right=normalize(cross(axis,vec3(0.,1.,0.)));
         vec3 up=cross(right,axis);
         float t=uTime;
-        float facing=clamp(dot(N,V),.0,1.);
-        float r=sqrt(max(0.,1.-facing*facing));
+        float facing=clamp(dot(N,V),0.,1.);
+        float fres=1.-facing;
+        // Project from the lens centre so a waving surface does not wobble
+        // the whole skyline. Refraction is strongest near the shoulders.
+        float focal=sqrt(max(.01,dot(vCentre,vCentre)-uRadius*uRadius))/uRadius;
+        vec2 p=-vec2(dot(vEye,right),dot(vEye,up))*focal/max(.01,-dot(vEye,axis));
         vec2 slope=vec2(dot(N,right),dot(N,up));
-        vec2 p=r*slope/max(length(slope),.00001);
-        float a=atan(p.y,p.x+.00001);
-        float fres=pow(1.-facing,1.55);
-        float flow=sin(a*4.-t*.69+facing*5.)*.5+sin(7.*a+2.7*facing+t*.37)*.24+sin(2.*a+t*.53)*.65;
-        // The rounded edge refracts more strongly than the clear centre.
-        vec2 uv=.5+p*(.388+.102*r*r*r);
-        uv+=vec2(.044,-.036)*(vTurn-vec2(0.,.32))*facing;
-        uv+=vec2(sin(t*.52+p.y*8.),cos(t*.44+p.x*6.))*.0025*r*r;
+        float r=length(p),a=atan(p.y,p.x+.00001);
+        vec2 uv=.5+p*(.398+.047*r*r)+.075*(slope-p)*smoothstep(.17,.94,r);
+        uv+=vec2(.04,-.033)*(vTurn-vec2(0.,.32))*facing;
         vec3 view=texture2D(uMap,clamp(uv,.003,.997)).rgb;
-        view=pow(view,vec3(1.21))*.66;
-        view*=mix(vec3(1.),vec3(1.42,1.68,1.89),uDay);
-        // Soap film fringes are brightest only at a grazing angle. Leave gaps
-        // between the highlights for a transparent, floating silhouette.
-        float film=5.1*facing+1.6*sin(a*2.+t*.51)+.73*flow+t*.33;
-        vec3 rainbow=.54+.43*cos(film+vec3(.3,2.4,4.5));
-        vec3 tint=mix(uTint,rainbow,.44);
-        float w=.5+.5*sin(a*3.-t*.54+flow*.86);
-        vec3 color=mix(view,vec3(.016,.033,.075)+uTint*.065,smoothstep(.54,.98,r)*.95);
-        color+=tint*(.038+.21*pow(r,4.)+.055*flow*r*r);
-        float strand=arc(r-.878-.029*flow,.018)*(.10+.33*w);
-        strand+=arc(r-.94+.012*flow,.009)*(.11+.4*(1.-w));
-        color+=tint*(strand+(.34+.64*w)*fres)*uPower;
-        color+=mix(tint,vec3(1.),.42)*smoothstep(.969,1.,r)*1.45*uPower;
-        // Two curved softboxes in the upper hemisphere and a reflected streak
-        // along the lower edge, with different angular widths.
-        float high=dot(p,normalize(vec2(-.62,.78)));
-        float high2=dot(p,normalize(vec2(.55,-.84)));
-        float cap=arc(r-.792-.017*flow,.054)*smoothstep(.65,.785,high);
-        float veil=arc(r-.721-.019*flow,.146)*smoothstep(.35,.72,high);
-        float lower=arc(r-.828+.014*flow,.023)*smoothstep(.67,.81,high2);
-        color+=vec3(.89,.96,1.)*(cap*1.48+veil*.24+lower*.67);
-        vec2 glint=p-vec2(-.242,.772+.018*sin(t*.74));
-        color+=vec3(1.8,1.93,2.)*exp(-dot(glint,glint)*820.);
-        float alpha=mix(.84,.95,uDay)-.26*smoothstep(.52,.83,r)+.41*smoothstep(.865,1.,r);
-        gl_FragColor=vec4(color,min(1.,alpha));
+        view=pow(view,vec3(1.19))*.67*mix(vec3(1.),vec3(1.42,1.68,1.89),uDay);
+
+        // Clear water with interrupted white reflections from a soft skylight.
+        // No tinted edge, glow sprite or outline around the silhouette.
+        float shoulder=smoothstep(.60,1.01,r);
+        float shift=.16*sin(3.*a+t*.56)+.08*cos(7.*a-.83*t);
+        float sun=dot(normalize(p+vec2(.00001)),normalize(vec2(-.63,.78)));
+        float terrace=dot(normalize(p+vec2(.00001)),normalize(vec2(.66,-.75)));
+        float upper=smoothstep(.61,.99,sun+shift*.41);
+        float lower=smoothstep(.72,1.,terrace-shift*.34);
+        float angle=a+shift*.18;
+        float glints=pow(.5+.5*cos(angle*26.+.48*t),8.);
+        float flecks=pow(.5+.5*cos(angle*34.-.31*t),7.);
+        float light=streak(facing-.53-shift*.27,.14)*upper*.29;
+        float film=facing*.75+(1.-r)*.7;
+        light+=streak(film-.39+shift*.21,.059)*upper*(.23+.86*glints);
+        light+=streak(film-.26-shift*.24,.034)*lower*(.14+.53*flecks);
+        light+=streak(film-.135,.041)*(.11*glints+.20*flecks)*(.16+upper+lower);
+        light*=uPower*smoothstep(.34,.74,r);
+        float clear=smoothstep(.38,.97,shoulder*.65+fres*.58);
+        float alpha=mix(.89,.96,uDay)*(1.-.89*clear);
+        vec3 color=mix(view,vec3(.32),clear*.65);
+        color+=vec3(light+.16*fres*fres);
+        gl_FragColor=vec4(color,clamp(alpha+light*.69,0.,1.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   });
-  // Both renderers dispose scene materials. The forest uses a post-processing
-  // chain and releases shader textures when the owning material is disposed.
   if(!day)skin.addEventListener('dispose',()=>map.dispose());
-  const sphere=new THREE.Mesh(new THREE.SphereGeometry(radius,64,40),skin);
+  const {geometry,deform}=droplet(radius);
+  const sphere=new THREE.Mesh(geometry,skin);
   sphere.renderOrder=2;
-  sphere.name='Refracting film and destination';
+  sphere.name='Water lens and destination';
   group.add(sphere);
-
-  // A very faint aureole is independent of the sphere's raycast volume.
-  const veil=new THREE.Mesh(new THREE.PlaneGeometry(radius*3.3,radius*3.3),new THREE.ShaderMaterial({
-    uniforms:{uTint:{value:sky},uPower:intensity},
-    transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    vertexShader:`varying vec2 q;
-      void main(){
-        q=(uv-.5)*3.3;
-        vec4 center=modelViewMatrix[3];
-        center.xy+=position.xy;
-        gl_Position=projectionMatrix*center;
-      }`,
-    fragmentShader:`varying vec2 q;uniform vec3 uTint;uniform float uPower;
-      void main(){
-        float d=abs(length(q)-1.);
-        float power=.18*exp(-d*7.)+.24*exp(-d*27.);
-        gl_FragColor=vec4(uTint,uPower*power);
-        #include <colorspace_fragment>
-      }`
-  }));
-  veil.raycast=()=>{};
-  veil.renderOrder=1;
-  group.add(veil);
   const shadow=new THREE.Mesh(new THREE.PlaneGeometry(radius*3.65,radius*3.65,day?1:12,day?1:12),new THREE.ShaderMaterial({
-    uniforms:{uTint:{value:sky},uPower:intensity,uTime:time},
+    uniforms:{uTint:{value:new THREE.Color(accent).lerp(new THREE.Color('#edf5f9'),.83)},uPower:intensity,uTime:time},
     transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
     vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 vUv;uniform vec3 uTint;uniform float uPower,uTime;
       void main(){
         vec2 q=(vUv-.5)*3.65;float d=length(q);
         float ripple=cos(18.*d-1.48*uTime+sin(6.*q.y+.54*uTime)*.6);
-        gl_FragColor=vec4(uTint,(.31+.066*ripple)*uPower*exp(-d*d*1.46));
+        gl_FragColor=vec4(uTint,(.18+.047*ripple)*uPower*exp(-d*d*1.46));
         #include <colorspace_fragment>
       }`
   }));
@@ -129,8 +151,9 @@ export function storyBubble(url:string,accent:string,radius:number,height:number
   root.add(group,shadow);
   const update=(t:number,near=false)=>{
     time.value=t+phase;
-    intensity.value=(day?.6:1)*(near?1.24:1);
-    group.position.y=height+radius*.033*Math.sin(t*1.12+phase);
+    deform(time.value);
+    intensity.value=(day?.77:1)*(near?1.18:1);
+    group.position.y=height+radius*((day?.05:.02)+.033*Math.sin(t*1.12+phase));
   };
   update(0);
   return {root,group,shadow,update};

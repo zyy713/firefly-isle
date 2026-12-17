@@ -15,26 +15,19 @@ export function finishSurface(material:THREE.MeshStandardMaterial,finish:Finish)
       #include <project_vertex>`);
     const effect={
       limestone:`
-        vec2 tile=vSite.xz*vec2(.79,1.54);
-        tile.x+=mod(floor(tile.y),2.)*.5;
-        vec2 edge=abs(fract(tile)-.5);
-        vec2 aa=max(fwidth(tile),vec2(.0005));
-        float line=max(smoothstep(.487-aa.x*.5,.50+aa.x*.5,edge.x),smoothstep(.483-aa.y*.5,.50+aa.y*.5,edge.y));
-        float nearFade=1.-smoothstep(.12,.65,max(aa.x,aa.y));
-        diffuseColor.rgb*=.92+.10*siteRnd(floor(tile))-.16*line*nearFade+.047*grain;
+        vec2 tile=vSite.xz*.67;
+        float fade=1.-smoothstep(.055,.28,length(fwidth(tile)));
+        diffuseColor.rgb*=.987+.026*siteRnd(floor(tile))*fade;
       `,
       lawn:`
-        float grass=siteNoise(vSite.xz*.32)+.45*siteNoise(vSite.xz*1.67);
-        diffuseColor.rgb*=mix(vec3(.52,.64,.7),vec3(1.23,1.12,.96),grass*.75);
-        diffuseColor.rgb*=.91+.17*grain+.035*sin(vSite.z*.85+vSite.x*.4);
+        float patchLight=siteNoise(vSite.xz*.102+vec2(.5,0.));
+        float wash=smoothstep(.38,.56,patchLight)*.54+smoothstep(.64,.71,patchLight)*.31;
+        diffuseColor.rgb*=mix(vec3(.91,.94,1.01),vec3(1.08,1.04,.99),wash);
       `,
       leaves:`
-        float tuft=siteNoise(vSite.xz*2.8+vSite.y*.9);
-        float sunlight=smoothstep(1.3,3.8,vSite.y);
-        vec3 shade=mix(vec3(.36,.52,.55),vec3(1.32,1.20,.83),tuft*.56+.46*sunlight);
-        diffuseColor.rgb*=shade*(.86+.26*grain);
+        diffuseColor.rgb*=mix(vec3(.77,.87,.96),vec3(1.09,1.05,.94),smoothstep(.38,4.,vSite.y));
       `,
-      road:`diffuseColor.rgb*=.84+.19*grain+.11*siteNoise(vSite.xz*.4);`,
+      road:`diffuseColor.rgb*=.98+.026*siteNoise(vSite.xz*.24);`,
       sandstone:`
         vec2 tile=vec2(vSite.x+vSite.z,vSite.y)*vec2(.65,1.25);
         vec2 aa=max(fwidth(tile),vec2(.0001));
@@ -55,107 +48,52 @@ export function finishSurface(material:THREE.MeshStandardMaterial,finish:Finish)
   return material;
 }
 
-// Curtain walls in two finishes. UVs count individual panes and storeys.
-// The painted reflection is continuous across bays and follows the view, while
-// the light inside the offices stays attached to each floor.
+// A few planes of reflected sky, graded by the building's own height. The
+// roof, entry and sun-facing corner remain readable at thumbnail scale.
 export function officeGlass(kind:'bay'|'city'){
   const bay=kind==='bay';
-  const mat=new THREE.MeshStandardMaterial({
-    color:bay?'#739fc0':'#a2c4d7',roughness:bay?.35:.42,metalness:bay?.32:.24,envMapIntensity:.4
-  });
-  mat.name=bay?'Pearl fins · blue bay glass':'Silver bands · sky glass';
-  mat.customProgramCacheKey=()=>kind+'-curtain-wall-v3';
+  const mat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1,toneMapped:false});
+  mat.customProgramCacheKey=()=> 'porcelain-glass-'+kind;
   mat.onBeforeCompile=shader=>{
-    const coords='varying vec2 vPane; varying vec3 vFacade; varying float vBuilding;\n';
-    shader.vertexShader=coords+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      vPane=uv;
-      vFacade=(modelMatrix*vec4(position,1.)).xyz;
-      vBuilding=dot(modelMatrix[3].xz,vec2(.1371,.3197));`);
-    shader.fragmentShader=coords+`
-      float officeRand(vec2 p){
-        vec3 o=fract(p.xyx*vec3(.1031,.11369,.13787));
-        o+=dot(o,o.yzx+19.19);
-        return fract((o.x+o.y)*o.z);
-      }
-      // A line fades into its average coverage at sub-pixel sizes.
-      float reveal(float d,float w,float aa){
-        float b=max(.001,aa*.52);
-        float line=1.-smoothstep(max(0.,w-b),w+b,d);
-        return line*min(1.,w/b);
-      }
-    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
-      vec3 eye=normalize(vViewPosition);
-      vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-      vec3 worldN=inverseTransformDirection(normal,viewMatrix);
-      vec2 aa=max(fwidth(vPane),vec2(.0003)),cell=floor(vPane),pane=fract(vPane);
-      vec2 fine=1.-smoothstep(vec2(.15),vec2(.9),aa);
-      float detail=fine.x*fine.y;
-      float room=officeRand(cell+vBuilding);
-      float row=officeRand(vec2(cell.y,vBuilding));
-      float strip=officeRand(vec2(floor(cell.x/3.),vBuilding+cell.y));
-      float floorY=vFacade.y;
-      float height=smoothstep(.0,34.,floorY);
-      float edge=pow(1.-clamp(dot(eye,normal),0.,1.),2.);
-      float lightSide=smoothstep(-.8,.95,dot(worldN,vec3(-.76,.0,.56)));
-      float elevation=ray.y+floorY*.014;
-      float bearing=dot(ray.xz,vec2(.71,.64));
-      float shine=smoothstep(-.14,.38,elevation+.055*sin(bearing*6.+1.));
-      float haze=exp(-abs(elevation+.18+sin(bearing*7.+.1)*.058)*6.);
-      float gleam=pow(max(0.,dot(ray.xz,vec2(-.81,.58))),5.);
-      // Soft clouds and a low violet reflection of distant rooflines.
-      float wave=sin(12.*bearing+elevation*8.+vBuilding*.21);
-      float cloud=smoothstep(.60,1.3,wave*.47+sin(elevation*14.+bearing*3.8)*.65+.33);
-      float skyline=smoothstep(-.43,-.16,elevation+sin(bearing*16.)*.07+wave*.05);
-      float paneSeam=reveal(min(pane.x,1.-pane.x),.017,aa.x);
-      float rail=reveal(min(pane.y,1.-pane.y),.02,aa.y);
-      float inset=smoothstep(.0,.25,pane.y)*smoothstep(.0,.22,1.-pane.y);
-      float curtain=1.-smoothstep(.008,.07,abs(pane.y-.86));
-      float lamps=smoothstep(.035,.14,min(pane.x,1.-pane.x));
-      vec3 honey=vec3(1.,.64,.31);
-      vec3 pearl=vec3(.75,.83,.86);
-      vec3 paneColor;
-      ${bay?`
-      // Shenzhen: satin uprights and long folds of cool light wrapping the sea-facing towers.
-      float fold=.5+.5*sin(6.2*bearing+ray.z*3.+height*1.1);
-      float glint=pow(max(0.,dot(ray.xz,vec2(.93,.355))),8.);
-      paneColor=mix(vec3(.017,.044,.09),vec3(.09,.237,.315),fold*.74+.2*skyline);
-      paneColor+=vec3(.08,.15,.23)*(.48*height+.33*shine)+vec3(.09,.115,.14)*lightSide*lightSide;
-      paneColor+=vec3(.06,.095,.122)*cloud+vec3(.14,.105,.095)*haze;
-      paneColor+=vec3(.54,.41,.30)*gleam+vec3(.21,.36,.39)*glint;
-      paneColor*=.68+.24*lightSide+.07*(room-.5)*detail+.07*(row-.5)*fine.y;
-      paneColor*=1.-.27*rail-.14*(1.-inset)*fine.y;
-      float lightBand=smoothstep(.76,.85,row)*smoothstep(.24,.57,strip);
-      float glow=lightBand*.60+smoothstep(.91,1.,room)*.31;
-      paneColor=mix(paneColor,vec3(.57,.40,.215),glow*(.21+.47*inset)*detail);
-      paneColor+=honey*curtain*lamps*glow*.92*detail;
-      float silver=reveal(min(pane.x,1.-pane.x),.07,aa.x);
-      paneColor*=1.-.32*reveal(abs(pane.x-.105),.043,aa.x);
-      paneColor=mix(paneColor,pearl*(.29+.38*lightSide),silver*.82);
-      `:`
-      // Beijing: alternating clear strips and blue-silver fritted glass between floors.
-      paneColor=mix(vec3(.022,.064,.139), vec3(.174,.328,.45),.08+.79*height+.13*shine);
-      paneColor+=vec3(.088,.15,.213)*lightSide*lightSide+vec3(.097,.094,.10)*haze;
-      paneColor+=vec3(.038,.05,.069)*cloud+vec3(.27,.22,.205)*gleam;
-      paneColor*=.45+.13*skyline+.42*lightSide+.065*(room-.5)*detail;
-      float opaqueBand=smoothstep(.69-aa.y*.34,.74+aa.y*.34,pane.y)*fine.y;
-      paneColor*=1.-.17*opaqueBand-.30*rail-.23*paneSeam;
-      paneColor+=.095*pearl*reveal(abs(pane.y-.695),.025,aa.y);
-      // A milky, sloped sky glint across the upper glass. Keep the reflection
-      // independent of individual panes, even across the high bridges.
-      float streak=abs(.53*ray.x+.78*ray.y+.26*ray.z+.014*floorY+.14);
-      float opal=exp(-streak*5.);
-      paneColor+=vec3(.28,.275,.24)*opal*lightSide;
-      paneColor+=vec3(.029,.048,.062)*smoothstep(.32,.82,height)*cloud;
-      paneColor+=honey*(.063*inset+.28*curtain)*lamps*step(.76,strip)*detail;
-      float spandrel=reveal(abs(fract(vPane.y*.25)-.5),.055,aa.y*.25);
-      paneColor=mix(paneColor,vec3(.57,.65,.68)*(.48+.33*lightSide),spandrel*.53);
-      paneColor*=1.-.22*reveal(abs(fract(vPane.y*.25)-.43),.014,aa.y*.25);
-      `}
-      paneColor+=vec3(.13,.155,.19)*edge;
-      paneColor*=.78+.22*smoothstep(.0,4.,floorY);
-      // The original lighting contributes occlusion from surrounding towers and bridges.
-      outgoingLight=outgoingLight*.135+paneColor*.64;
-      #include <opaque_fragment>`);
+    shader.vertexShader='varying vec2 vPane;varying vec3 vSite;varying float vSeed;\n'+shader.vertexShader
+      .replace('#include <project_vertex>',`
+        vPane=uv;
+        vSite=(modelMatrix*vec4(transformed,1.)).xyz;
+        vSeed=fract(dot(modelMatrix[3].xz,vec2(.147,.039)));
+        #include <project_vertex>`);
+    shader.fragmentShader='varying vec2 vPane;varying vec3 vSite;varying float vSeed;\n'+shader.fragmentShader
+      .replace('#include <opaque_fragment>',`
+        vec3 nw=inverseTransformDirection(normal,viewMatrix);
+        vec3 ray=normalize(cameraPosition-vSite);
+        float h=smoothstep(0.,${bay?'32.':'26.'},vSite.y);
+        float direct=clamp(reflectedLight.directDiffuse.r*1.45,0.,1.);
+        float sky=smoothstep(-.75,.77,dot(nw,normalize(vec3(${bay?'.23,.2,.92':'.70,.23,.78'}))));
+        float rim=pow(1.-max(0.,dot(nw,ray)),2.);
+        float cut=vSite.x*.029+vSite.z*.021+vSite.y*.055+vSeed*1.72;
+        cut+=.18*dot(ray,vec3(.97,.2,.32));
+        float plane=smoothstep(.59,.62,fract(cut))*(1.-smoothstep(.89,.92,fract(cut)));
+        float gleam=smoothstep(.49,.51,fract(cut))*(1.-smoothstep(.535,.55,fract(cut)));
+        // Three large tonal masses instead of repeated window-by-window lighting.
+        vec3 base=mix(${bay?'vec3(.046,.119,.194),vec3(.165,.307,.396)':'vec3(.095,.155,.216),vec3(.316,.403,.458)'},h);
+        vec3 sun=mix(${bay?'vec3(.123,.341,.426),vec3(.483,.771,.798)':'vec3(.269,.297,.354),vec3(.654,.568,.534)'},h);
+        vec3 paint=mix(base,sun,sky*.84+direct*.16);
+        paint*=.894+.125*vSeed;
+        paint+=vec3(.50,.65,.73)*(.055*plane+.069*gleam+.068*rim);
+        // Optically soft bands. Filter out secondary seams when they are subpixel.
+        vec2 grid=vPane*vec2(${bay?'.25,.5':'.50,.5'});
+        vec2 aa=clamp(fwidth(grid),.003,.46);
+        vec2 fade=1.-smoothstep(.11,.43,aa);
+        vec2 edge=abs(fract(grid+.5)-.5);
+        vec2 stroke=(1.-smoothstep(vec2(.021)-aa*.52,vec2(.021)+aa*.52,edge))*fade;
+        paint+=vec3(.056,.054,.048)*max(stroke.x,stroke.y);
+        float sill=smoothstep(.65-aa.y,.65+aa.y,fract(grid.y));
+        paint*=1.-.072*sill*fade.y;
+        float glow=step(.85,fract(sin(dot(floor(grid),vec2(2.138,4.971))+vSeed)*114.23));
+        glow*=smoothstep(.04,.13,edge.x)*smoothstep(.08,.17,edge.y)*(1.-sill);
+        paint=mix(paint,vec3(1.,.828,.56),.50*glow*fade.x*fade.y);
+        paint*=.67+.33*smoothstep(0.,4.9,vSite.y);
+        outgoingLight=paint;
+        #include <opaque_fragment>`);
   };
   return mat;
 }
@@ -169,7 +107,7 @@ export function treeShadows(group:THREE.Group,roots:number[][]){
     vertexShader:`varying vec2 vCenter;void main(){vCenter=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 vCenter;void main(){
       float fade=max(0.,1.-dot(vCenter,vCenter));
-      gl_FragColor=vec4(.065,.084,.038,.31*fade*fade);
+      gl_FragColor=vec4(.129,.155,.17,.245*fade*fade);
       #include <colorspace_fragment>
     }`
   });
@@ -179,22 +117,83 @@ export function treeShadows(group:THREE.Group,roots:number[][]){
   planes.name='Soft occlusion beneath foliage';group.add(planes);
 }
 
-// Instanced sprays of leaves break up the silhouette of the larger tree crowns.
-export function leafSprays(group:THREE.Group,roots:number[][],golden=false){
-  let seed=47823;const random=()=>((seed=Math.imul(16807,seed)>>>0)/4294967296);
-  const clusters=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
-    new THREE.MeshStandardMaterial({roughness:1,flatShading:false}),roots.length*20);
-  const d=new THREE.Object3D(),tint=new THREE.Color();let k=0;
-  roots.forEach(([x,,z,h])=>{
-    const hue=(golden?.209:.235)+random()*.069;
-    for(let i=0;i<20;i++){
-      const a=i*2.4,level=random(),r=h*(.36-.22*level*level),size=h*(.08+.101*random());
-      d.position.set(x+Math.sin(a)*r,h*(.57+level*.43),z+Math.cos(a)*r);
-      d.rotation.set(a*.7,a,level);d.scale.set(size,size*.76,size*1.23);
-      d.updateMatrix();clusters.setMatrixAt(k,d.matrix);
-      tint.setHSL(hue-.03*level,.38+random()*.16,.073+level*.067+random()*.055);
-      clusters.setColorAt(k++,tint);
+// Restrict light and shadow to a small family of tints per landscape. Keep
+// photographs, lettering, enamel, the water and the glass on their own shaders.
+export function paintDaylight(group:THREE.Group,world:'school'|'jd'|'tencent'){
+  const handled=new Set<THREE.Material>();
+  group.traverse(object=>{
+    const surface=(object as THREE.Mesh).material;
+    if(!surface)return;
+    for(const mat of Array.isArray(surface)?surface:[surface]){
+      if(!(mat instanceof THREE.MeshStandardMaterial)||handled.has(mat)||mat.map||!mat.toneMapped)continue;
+      handled.add(mat);
+      const compile=mat.onBeforeCompile;
+      const key=mat.customProgramCacheKey();
+      mat.toneMapped=false;
+      mat.customProgramCacheKey=()=>key+'-paint-'+world;
+      mat.onBeforeCompile=function(shader,renderer){
+        compile.call(this,shader,renderer);
+        const shadow=world==='tencent'?'.425,.603,.713':world==='school'?'.55,.675,.703':'.561,.529,.632';
+        const light=world==='school'?'1.065,1.016,.885':world==='jd'?'1.04,.969,.862':'.987,1.009,1.016';
+        const lift=world==='school'?'.030,.059,.056':world==='jd'?'.064,.042,.053':'.032,.061,.080';
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float illumination=clamp(dot(reflectedLight.directDiffuse,vec3(.32,.54,.14))/
+            max(.008,dot(diffuseColor.rgb,vec3(.32,.54,.14))),0.,1.);
+          float up=inverseTransformDirection(normal,viewMatrix).y*.5+.5;
+          float level=clamp(.30*up+.62*smoothstep(.023,.61,illumination)+.12*illumination,0.,1.);
+          vec3 tint=mix(vec3(${shadow}),vec3(${light}),level);
+          outgoingLight=diffuseColor.rgb*tint+vec3(${lift})*(1.-level*.76)+totalEmissiveRadiance*.77;
+          #include <opaque_fragment>`);
+      };
     }
   });
-  clusters.name='Sunlit leaf sprays';clusters.receiveShadow=true;group.add(clusters);
+}
+
+// Faceted, tapered trees with forked branches and irregular little drifts of
+// flowers. One shared atlas of instance colours per grove, including the bark.
+export function grove(group:THREE.Group,roots:number[][],world:'jd'|'school'|'tencent'){
+  if(!roots.length)return;
+  const tencent=world==='tencent',school=world==='school';
+  const palette=tencent?['#7cb9c6','#89c5cf','#6da4b7','#b2d7d4','#a4cecf']:
+    school?['#7eab95','#98be9a','#80af95','#b6cf9e','#eed4b9']:
+    ['#d99376','#f2bb8d','#e6aa87','#efd5ae','#adac96'];
+  const seed=(n:number)=>Math.abs(Math.sin(n*54.031+1.41)*462.842)%1;
+  const material=new THREE.MeshStandardMaterial({roughness:1});
+  const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.64,1,1,6),material,roots.length*3);
+  const crowns=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),material,roots.length*4);
+  const buds=new THREE.InstancedMesh(new THREE.OctahedronGeometry(),material,roots.length*17);
+  const d=new THREE.Object3D(),color=new THREE.Color();
+  let nt=0,nc=0,nb=0;
+  const bark=new THREE.Color(school?'#b38f76':tencent?'#f7eee1':'#b78973');
+  const blossom=new THREE.Color(tencent?'#ffcf85':school?'#ffe0a0':'#ffede1');
+  roots.forEach(([x,y,z,height],i)=>{
+    const h=height*(.9+seed(i)*.31),thin=seed(i+8.01)>.57;
+    const tint=palette[Math.floor(seed(i*2+9)*palette.length)];
+    const w=h*(thin?.192:.33),a=i*2.31;
+    for(const sign of [0,-1,1]){
+      d.position.set(x+sign*h*.079,y+h*(sign?.535:.31),z);
+      d.scale.setScalar(sign?h*.025:h*.047); d.scale.y=h*(sign?.22:.65);
+      d.rotation.set(0,0,sign*-.82);d.updateMatrix();trunks.setMatrixAt(nt,d.matrix);trunks.setColorAt(nt++,bark);
+    }
+    for(let j=0;j<(thin?1:3);j++){
+      const theta=a+j*2.91,main=!j;
+      const r=w*(main?1:.60);
+      d.position.set(x+(main?0:Math.sin(theta)*w*.69),y+h*(main?.792:.62),z+(main?0:Math.cos(theta)*w*.69));
+      d.rotation.set(thin?.02:.08,theta,.04+.06*j);
+      d.scale.set(r,thin?h*.51:r*(main?1.17:1.06),r*.92);
+      d.updateMatrix();crowns.setMatrixAt(nc,d.matrix);
+      crowns.setColorAt(nc++,color.set(tint).multiplyScalar(main?1.03:.83+j*.032));
+    }
+    for(let j=0;j<12;j++){
+      const theta=a+j*2.42,flower=j%4===0;
+      const s=h*(flower?.041:.044+seed(i+j)*.049);
+      const r=h*(.23+seed(i*3+j)*.15);
+      d.position.set(x+Math.sin(theta)*r,y+(flower?h*.121:s*.72),z+Math.cos(theta)*r);
+      d.rotation.set(.2,theta,.08); d.scale.set(s,s*(flower?1:1.36),s*.88);d.updateMatrix();buds.setMatrixAt(nb,d.matrix);
+      buds.setColorAt(nb++,flower?blossom:color.set(palette[(i+j)%5]).multiplyScalar(.83));
+    }
+  });
+  trunks.count=nt;crowns.count=nc;buds.count=nb;
+  trunks.name='Forks of pale birch';crowns.name='Paper trees';buds.name='Wildflower drifts';
+  for(const mesh of [trunks,crowns,buds]){mesh.castShadow=mesh!==buds;mesh.receiveShadow=true;group.add(mesh);}
 }

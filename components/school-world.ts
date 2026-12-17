@@ -1,19 +1,19 @@
 import {buildPlazaWalls} from './plaza-walls';
 import {addPlazaSculpture} from './plaza-sculpture';
 import crestURL from './cuc-crest.svg?url';
-import {finishSurface,leafSprays,treeShadows} from './daylight-craft';
+import {finishSurface,grove,treeShadows} from './daylight-craft';
 import {schoolArt} from '../lib/school-art';
 import * as THREE from 'three';
 import {WORLD_LANDMARKS} from '../lib/world-landmarks';
 import type {WorldModel} from './other-world-models';
 export function createSchoolWorld():WorldModel{
  const group=new THREE.Group();group.name='Sunset campus landmark in an open meadow';const textures:THREE.Texture[]=[];
- const mat=(color:string,r=.8)=>new THREE.MeshStandardMaterial({color,roughness:r});const stone=mat('#e7d1a1'),cream=mat('#f5e8c9'),paving=mat('#d9d7c6'),gold=mat('#b99945',.45),wood=mat('#a27549'),green=mat('#52772c');
+ const mat=(color:string,r=.8)=>new THREE.MeshStandardMaterial({color,roughness:r});const stone=mat('#efd9ba'),cream=mat('#f5e8c9'),paving=mat('#f5ecda'),gold=mat('#b99945',.45),wood=mat('#bc8b69');
  const box=(w:number,h:number,d:number,x:number,y:number,z:number,m:THREE.Material)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);return mesh;};
  const cylinder=(r:number,h:number,x:number,y:number,z:number,m:THREE.Material)=>{const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,64),m);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);return mesh;};
- finishSurface(stone,'sandstone');finishSurface(paving,'limestone');finishSurface(green,'leaves');
+ finishSurface(stone,'sandstone');finishSurface(paving,'limestone');
  const roots:number[][]=[];
- const grassMat=finishSurface(mat('#739548'),'lawn');
+ const grassMat=finishSurface(mat('#abd4b2'),'lawn');
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(2200,2200),grassMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.07;ground.receiveShadow=true;ground.name='Unbroken short green grass without a diorama edge';group.add(ground);
  const collisionBoxes:Array<{minX:number;maxX:number;minZ:number;maxZ:number}>=[];
  buildPlazaWalls(group,textures,box,collisionBoxes,stone,paving);
@@ -58,12 +58,17 @@ export function createSchoolWorld():WorldModel{
  lawnIsland.scale.set(3.08,1,1.26);
  addPlazaSculpture(group,textures);
  collisionBoxes.push({minX:10.18,maxX:15.53,minZ:3.69,maxZ:5.21});
- let seed=5197;const rnd=()=>{seed=seed*16807%2147483647;return(seed-1)/2147483646};const trunkGeo=new THREE.CylinderGeometry(.18,.26,1,7),crownGeo=new THREE.IcosahedronGeometry(1,1);for(let i=0;i<70;i++){const a=rnd()*6.28,r=25+rnd()*80,x=Math.cos(a)*r,z=Math.sin(a)*r,h=3+rnd()*4;if(z>0&&Math.abs(x)<21)continue;roots.push([x,-.05,z,h]);const trunk=new THREE.Mesh(trunkGeo,wood);trunk.scale.y=h*.65;trunk.position.set(x,h*.325,z);trunk.castShadow=true;group.add(trunk);for(let j=0;j<4;j++){const crown=new THREE.Mesh(crownGeo,green);crown.position.set(x+Math.sin(j*3)*h*.17,h*(.68+j*.065),z+Math.cos(j*3)*h*.14);crown.scale.setScalar(h*(.33-j*.025));crown.castShadow=true;group.add(crown);}}
- const bladeGeo=new THREE.BufferGeometry();bladeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.025,0,0,.025,0,0,.015,.17,.03],3));bladeGeo.computeVertexNormals();const blades=new THREE.InstancedMesh(bladeGeo,new THREE.MeshStandardMaterial({color:'#92b567',side:THREE.DoubleSide,roughness:1}),18000),dummy=new THREE.Object3D();let n=0;for(let i=0;i<50000&&n<18000;i++){const x=(rnd()-.5)*140,z=(rnd()-.5)*125;if((Math.abs(x)<25&&z>-13&&z<25)||(Math.abs(x)<4.5&&z>=25&&z<31.3))continue;dummy.position.set(x,0,z);dummy.rotation.y=rnd()*6.28;dummy.scale.setScalar(.7+rnd()*.9);dummy.updateMatrix();blades.setMatrixAt(n++,dummy.matrix);}blades.count=n;group.add(blades);
+ let seed=5197;const rnd=()=>{seed=seed*16807%2147483647;return(seed-1)/2147483646};
+ for(let i=0;i<79;i++){
+   const a=rnd()*6.28,r=25+rnd()*74,x=Math.cos(a)*r,z=Math.sin(a)*r,h=3.3+rnd()*4;
+   if(z>0&&Math.abs(x)<21)continue;
+   roots.push([x,-.05,z,h]);
+ }
+ const bladeGeo=new THREE.BufferGeometry();bladeGeo.setAttribute('position',new THREE.Float32BufferAttribute([-.025,0,0,.025,0,0,.015,.17,.03],3));bladeGeo.computeVertexNormals();const blades=new THREE.InstancedMesh(bladeGeo,new THREE.MeshStandardMaterial({color:'#e3edcd',side:THREE.DoubleSide,roughness:1}),18000),dummy=new THREE.Object3D();let n=0;for(let i=0;i<50000&&n<18000;i++){const x=(rnd()-.5)*140,z=(rnd()-.5)*125;if((Math.abs(x)<25&&z>-13&&z<25)||(Math.abs(x)<4.5&&z>=25&&z<31.3))continue;dummy.position.set(x,0,z);dummy.rotation.y=rnd()*6.28;dummy.scale.setScalar(.7+rnd()*.9);dummy.updateMatrix();blades.setMatrixAt(n++,dummy.matrix);}blades.count=n;group.add(blades);
  for(const x of [-12,12])for(const z of [1,18]){box(3,.15,.65,x,.65,z,wood);for(const side of [-1,1])box(.12,.6,.55,x+side,z===1?.3:.3,z,cream);}
  collisionBoxes.push({minX:-1.6,maxX:5.6,minZ:8.21,maxZ:9.79});
  const foliage=new THREE.IcosahedronGeometry(1,0);
- const garden=new THREE.InstancedMesh(foliage,new THREE.MeshStandardMaterial({roughness:.95}),2560);
+ const garden=new THREE.InstancedMesh(foliage,new THREE.MeshStandardMaterial({roughness:.95}),4930);
  const tint=new THREE.Color();let count=0;
  const plant=(x:number,z:number,base:number,span:number)=>{
    for(let i=0;i<10;i++){
@@ -73,18 +78,13 @@ export function createSchoolWorld():WorldModel{
      dummy.scale.set(size,size*(flower?.75:1.3),size);
      dummy.rotation.set(rnd(),a,rnd());dummy.updateMatrix();
      garden.setMatrixAt(count,dummy.matrix);
-     tint.set(flower?(rnd()>.5?'#fcbb47':'#fff1d6'):(rnd()>.5?'#5f8631':'#789d49'));
+     tint.set(flower?(rnd()>.5?'#fcbb47':'#fff1d6'):(rnd()>.5?'#79a486':'#94b587'));
      garden.setColorAt(count++,tint);
    }
  };
  for(const [x,z,h] of [[-23.45,.75,6.5],[25.6,-1.1,6.3],[-21,13,5.4],[22,16,5.3],[-17,25,4.6],[18,26,4.8]]){
-   roots.push([x,0,z,h]);const trunk=new THREE.Mesh(trunkGeo,wood);trunk.scale.y=h*.72;trunk.position.set(x,h*.36,z);trunk.castShadow=true;group.add(trunk);
-   for(let j=0;j<6;j++){
-     const a=j*2.4,leaf=new THREE.Mesh(crownGeo,green);
-     leaf.position.set(x+Math.cos(a)*h*.17,h*(.66+(j%3)*.075),z+Math.sin(a)*h*.17);
-     leaf.scale.setScalar(h*(.23+.08*rnd()));leaf.castShadow=true;group.add(leaf);
-     plant(x+Math.sin(a),z+Math.cos(a),-.04,.6);
-   }
+   roots.push([x,0,z,h]);
+   for(let j=0;j<6;j++) plant(x+Math.sin(j*2.4),z+Math.cos(j*2.4),-.04,.6);
    collisionBoxes.push({minX:x-.29,maxX:x+.29,minZ:z-.29,maxZ:z+.29});
  }
  for(let i=0;i<30;i++)plant(-1.15+i*.218,8.24+Math.sin(i*.39)*.11,.44,.27);
@@ -95,12 +95,19 @@ export function createSchoolWorld():WorldModel{
    const a=(.1+i/61*.8)*Math.PI;
    plant(2+Math.cos(a)*5.3,9+Math.sin(a)*5.3,.44,.39);
  }
+ // Low clusters along the outside of the walk, with a few deliberate gaps.
+ for(let i=0;i<182;i++){
+   const side=i%2?-1:1,angle=rnd()*1.32,dist=24.1+rnd()*4.2;
+   const x=side*(Math.cos(angle)*dist+rnd()*1.2),z=Math.sin(angle)*dist+1.9;
+   if(Math.abs(x)<6.4||Math.sin(angle*13+side)<-.35)continue;
+   plant(x,z,-.05,.63);
+ }
  garden.count=count;garden.receiveShadow=true;group.add(garden);
  for(const [radius,y] of [[8.45,.147],[7.35,.267],[6.29,.369]]){
    const seam=new THREE.Mesh(new THREE.RingGeometry(radius-.076,radius,112),gold);
    seam.rotation.x=-Math.PI/2;seam.position.set(2,y,9);group.add(seam);
  }
- treeShadows(group,roots);leafSprays(group,roots,true);
+ treeShadows(group,roots);grove(group,roots,'school');
  const loader=new THREE.TextureLoader();
  for(const exhibit of schoolArt)exhibit.pages.forEach((page,index)=>{
   const x=(exhibit.x+(exhibit.id==='school-life'?5.3:-2.1))+(index-(exhibit.pages.length-1)/2)*3.04;
@@ -139,11 +146,9 @@ export function createSchoolWorld():WorldModel{
  for(const node of group.children.slice()){
    if(!(node instanceof THREE.Mesh)||node instanceof THREE.InstancedMesh||node.userData.landmarkId)continue;
    const geo=node.geometry;
-   if(geo!==trunkGeo&&geo!==crownGeo&&!(geo instanceof THREE.BoxGeometry))continue;
-   if(geo instanceof THREE.BoxGeometry){
-     node.scale.set(geo.parameters.width,geo.parameters.height,geo.parameters.depth);
-     node.geometry=unit;geo.dispose();
-   }
+   if(!(geo instanceof THREE.BoxGeometry))continue;
+   node.scale.set(geo.parameters.width,geo.parameters.height,geo.parameters.depth);
+   node.geometry=unit;geo.dispose();
    node.updateMatrix();
    const key=node.geometry.uuid+node.material.uuid;
    const batch=batches.get(key)??[];batch.push(node);batches.set(key,batch);group.remove(node);
@@ -152,5 +157,5 @@ export function createSchoolWorld():WorldModel{
    const mesh=new THREE.InstancedMesh(batch[0].geometry,batch[0].material,batch.length);
    batch.forEach((node,i)=>mesh.setMatrixAt(i,node.matrix));mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);
  }
- let disposed=false;return {group,spawn:{x:0,z:29},bounds:{minX:-53,maxX:53,minZ:-36,maxZ:52},focus:new THREE.Vector3(0,4,-3),camera:{position:new THREE.Vector3(18,21,59),target:new THREE.Vector3(0,4.15,4.2)},collisionBoxes,update(time){stones.forEach((stone,i)=>{stone.rotation.y=time*.35+i;stone.position.y=1.35+Math.sin(time*1.35+i)*.11;});},dispose(){if(disposed)return;disposed=true;const geos=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();group.traverse(o=>{const m=o as THREE.Mesh;if(m instanceof THREE.InstancedMesh)m.dispose();if(m.geometry)geos.add(m.geometry);if(m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>materials.add(x))});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}};
+ let disposed=false;return {group,spawn:{x:0,z:29},bounds:{minX:-53,maxX:53,minZ:-36,maxZ:52},focus:new THREE.Vector3(0,4,-3),camera:{position:new THREE.Vector3(16,23,69),target:new THREE.Vector3(0,4.15,4.2)},collisionBoxes,update(time){stones.forEach((stone,i)=>{stone.rotation.y=time*.35+i;stone.position.y=1.35+Math.sin(time*1.35+i)*.11;});},dispose(){if(disposed)return;disposed=true;const geos=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>();group.traverse(o=>{const m=o as THREE.Mesh;if(m instanceof THREE.InstancedMesh)m.dispose();if(m.geometry)geos.add(m.geometry);if(m.material)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>materials.add(x))});geos.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}};
 }
